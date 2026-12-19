@@ -1,6 +1,6 @@
 # Rattlecrawl: viability report
 
-Status: **morning report**. Last update: 2026-12-19 13:00 UTC. Everything below was measured in this container unless it says otherwise.
+Status: **morning report**. Last update: 2026-12-19 13:10 UTC. Everything below was measured in this container unless it says otherwise.
 
 ## Bottom line
 
@@ -77,16 +77,16 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
   - `rattlecrawl engine` (and the MCP tool `rattlecrawl_engine`) shows the proof manifest, `crawler/opt/proof.json` (read from beside the binary), only if the hash it records matches the binary in use. Otherwise it says to treat the binary as unverified.
 - **The proof run:**
   - 12:05 to 12:42 UTC, 65 Bazel actions, limited to 2 CPUs while the bootstrap kept running.
-  - The compiler was the bootstrap's stage 2 (`build/stage2/rattle`), which has the prover. Later stages rebuild the same compiler source. Rattle's threat model trusts the `rattle` executable at every stage rather than verifying it.
+  - The first run used the bootstrap's stage-2 compiler, the first with the prover. Once the bootstrap finished (12:29 UTC, stages 4 and 5 byte-identical), the proof was run again with the final compiler, `build/rattle`, and passed. Both runs produced the same binary. Rattle's threat model trusts the `rattle` executable rather than verifying it.
   - The proved binary is committed at `crawler/opt/rattlecrawl_extract`, which the Dockerfile copies. Its SHA-256 is recorded in `crawler/opt/proof.json`, with the compiler's and the sources' hashes. A trimmed Bazel log, listing every proof step that ran, is in `extract/proof.log`.
 - **What is trusted** (from `rattle/docs/THREAT_MODEL.md`): AnTT's kernel, the compiler's front end, the x86 and Linux models, the `rattle` executable and Bazel. Rattle is a research preview, and its threat model lists known holes in these.
 - **Unproved build for quick iteration:** `extract/build-unproved.sh` builds the extractor in seconds with the stage-1 compiler, with no proofs. It reproduces its binary bit for bit.
 - **Compiler bootstrap cost:** this is a viability finding in its own right.
   - The README says four to six hours on 12 cores with 32 GiB of memory.
   - This container has 4 cores and 15 GiB, plus 24 GiB of swap that I added.
-  - Started at 06:51 UTC. Stage 0 (AnTT, built by Cargo) took 18 minutes and stage 1 took 4 hours 5 minutes (07:10 to 11:15). Stage 2, the first compiler that can prove, took 50 minutes (11:15 to 12:05). Stages 3 to 5 only produce faster, self-checked builds of the same compiler, and were still running at the time of writing.
+  - Started at 06:51 UTC. Stage 0 (AnTT, built by Cargo) took 18 minutes and stage 1 took 4 hours 5 minutes (07:10 to 11:15). Stage 2, the first compiler that can prove, took 50 minutes (11:15 to 12:05), and stages 3 to 5 took 24 minutes (to 12:29): 5 hours 38 minutes in all.
   - The first proof run then also proves the logic and the standard library: 37 minutes here.
-  - Upstream (`anthropics/rattle`) publishes no releases: no prebuilt compiler and no precomputed proof results. So this cost is Rattle's, not only this sandbox's. Anyone who builds or audits Rattlecrawl's proofs pays about 6 hours once per machine, until upstream ships binaries.
+  - Upstream (`anthropics/rattle`) publishes no releases: no prebuilt compiler and no precomputed proof results. So this cost is Rattle's, not only this sandbox's. Anyone who builds or audits Rattlecrawl's proofs pays about 6 hours once per machine (5 h 38 min here), until upstream ships binaries.
 - **Platform limits:** Rattle supports only x86-64 Linux. It has no package manager, and its standard library is incomplete: no networking, TLS or HTML parsing. This is why only the extractor is in Rattle and everything else is TypeScript.
 
 ## Feature parity with Firecrawl and Webclaw
@@ -132,7 +132,7 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 - **DNS rebinding:** the private-address guard resolves DNS separately from the fetch. Rebinding could get past it, so a hosted deployment should also restrict egress at the network level.
 - **Job store is in memory:** crawl and batch jobs are lost on restart, and they do not scale beyond one process.
 - **Fallback model on refusal:** LLM calls send `fallbacks: "default"` (the server-side fallback beta). If Claude declines a request, the API retries it on a fallback model.
-- **The Docker image** has not been built or run. It also does not yet include the Rattle binary, which has to be built on an x86-64 Linux machine with a bootstrapped compiler.
+- **The Docker image** builds and runs. In the container, against a local page, I checked health, auth, scraping with the Rattle engine and its manifest, JavaScript rendering with a screenshot, and MCP over HTTP. Building behind a TLS-inspecting proxy needs its CA passed as a build secret (see the Dockerfile).
 
 ## Domain recommendation
 
