@@ -34,7 +34,7 @@ Status: **draft, updated during the overnight run**. Last update: 2026-12-19 07:
 | Rattle extractor (`extract/markdown/src/lib.rt`, about 1,950 lines, Rust dialect) | yes | *pending* | *pending* |
 | Differential harness, Rattle vs TypeScript (`crawler/src/bench/diff.ts`) | yes | yes | yes, but against a stand-in binary until Rattle builds |
 
-21 automated tests pass (`cd crawler && npm test`).
+22 automated tests pass (`cd crawler && npm test`).
 
 ## Extraction quality vs Firecrawl
 
@@ -55,6 +55,7 @@ Our output is compared with Firecrawl's `onlyMainContent` Markdown for the same 
 
 - **Speed:** the TypeScript extractor runs at about 39 MB/s, warm and in process. Rattle speed is *pending*.
 - **Webclaw** was not compared quantitatively: its batch output was too large to return through its MCP tool, and it is not on crates.io.
+- **Webclaw spot check (arxiv):** Webclaw's Markdown kept arXiv's boilerplate, such as the "Bibliographic Tools", "Demos" and arXivLabs toggles and the BibSonomy and Reddit buttons. Ours and Firecrawl's drop it. That is one page and a qualitative judgement, not a measurement.
 
 ## The Rattle part
 
@@ -88,7 +89,8 @@ Our output is compared with Firecrawl's `onlyMainContent` Markdown for the same 
 | Deep research | yes | yes | written, untested |
 | Change tracking | yes | no | written, partly tested |
 | Brand extraction | yes | yes | written, untested |
-| PDF and Office documents | yes | partial | **no**: returns `UNSUPPORTED_CONTENT` |
+| PDF documents | yes | partial | yes, tested (text through pdf.js; no OCR, tables or layout) |
+| Office documents (Word, Excel, PowerPoint) | yes | partial | **no**: returns `UNSUPPORTED_CONTENT` |
 | Anti-bot handling, residential proxies, CAPTCHA | yes | partial | **no** |
 | Hosted service, accounts, billing, dashboard | yes | yes | **no** |
 | MCP for Claude | yes | yes | yes, tested over stdio and HTTP |
