@@ -68,7 +68,13 @@ async function duckduckgo(query: string, limit: number): Promise<SearchResult[]>
   u.searchParams.set("q", query);
   const r = await fetchUrl(u.href);
   if (r.status >= 400) throw new Error(`DuckDuckGo search failed: HTTP ${r.status}`);
-  return parseDuckDuckGo(r.text, limit);
+  const results = parseDuckDuckGo(r.text, limit);
+  // DuckDuckGo answers automated clients it will not serve with HTTP 202 and
+  // a check page that has no results. Say so, rather than "no results".
+  if (!results.length && (r.status === 202 || /anomaly-modal|challenge-form/i.test(r.text))) {
+    throw new Error("DuckDuckGo refused this automated search (it served a bot check). Keyless search is best effort; set BRAVE_API_KEY or SEARXNG_URL for a search provider that allows it.");
+  }
+  return results;
 }
 
 // Image search, in Firecrawl v2's shape (sources: ["images"]).

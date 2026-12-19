@@ -31,7 +31,7 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 | `RATTLECRAWL_PROOF_MANIFEST` | The binary's proof manifest, if it is not `proof.json` beside the binary |
 | `RATTLECRAWL_API_KEY` | Bearer key that `serve` requires. Without it the server is open, so keep it on localhost. |
 | `ANTHROPIC_API_KEY` | Enables JSON extraction, summaries and research. The model is `RATTLECRAWL_MODEL`, default `claude-opus-5-5`. |
-| `BRAVE_API_KEY`, `SEARXNG_URL` | Search provider. With neither set, search uses DuckDuckGo's HTML page, which is best effort. |
+| `BRAVE_API_KEY`, `SEARXNG_URL` | Search provider. With neither set, search uses DuckDuckGo's HTML page, which is best effort: in our last test DuckDuckGo refused it with a bot check, and search then returns an error saying so. Set one of these for search that works. |
 | `RATTLECRAWL_ALLOW_PRIVATE=1` | Allows fetching private and loopback addresses. These are refused by default. |
 | `RATTLECRAWL_STATE_DIR` | Where change tracking, jobs and browser profiles are stored |
 | `RATTLECRAWL_JOBS_DIR` | Where crawl, batch and research jobs are saved, if not under the state directory |

@@ -159,6 +159,11 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 ## Known gaps and risks
 
 - **Run against real sites once:** 28 pages fetched live, 10 at a time (see SIDE_BY_SIDE.md). Bot-check retries in a browser ran and did not pass Cloudflare or DataDome. **Still never run against real services:** all three search providers, every LLM path, Reddit's JSON endpoint (refused this address; the browser fallback worked), YouTube caption downloads, a residential proxy, and ChatGPT itself. **Since run:** a rotating proxy, from a Mac (20 of 28; SIDE_BY_SIDE.md, "Rerun through a proxy"). YouTube's caption download was reached for the first time and came back empty.
+- **Run against real services from a Mac on 2026-12-19, later the same day:**
+  - **The local MCP server, end to end**, started over stdio the way Claude starts it: 17 tools listed; `rattlecrawl_scrape` (a plain page, and LEGO through the full-browser retry in 20 s), `rattlecrawl_map`, `rattlecrawl_brand` (Stripe, primary #533afd), `rattlecrawl_engine` and `fetch` all returned results.
+  - **Crawl:** 4 pages of paulgraham.com, all HTTP 200. This exposed a bug, now fixed: the command-line tool exited before long output had been written, so `crawl --json` piped to another program was cut off at about 57 KB.
+  - **Keyless search does not work.** DuckDuckGo answered with HTTP 202 and a bot-check page, and rattlecrawl returned an empty list as if there were no results. It now reports the refusal and says to set `BRAVE_API_KEY` or `SEARXNG_URL`. Rattlecrawl does not try to get round that check. So search needs a provider key; Brave and SearXNG are still tested only against mocks.
+  - **Still never run against real services:** Brave and SearXNG search, every LLM path, Reddit's JSON endpoint and ChatGPT itself.
 - **OAuth state grows without bound:** registered clients and issued codes are kept in memory with no limit, so a public deployment needs a cap or expiry first.
 - **DNS rebinding:** the private-address guard resolves DNS separately from the fetch. Rebinding could get past it, so a hosted deployment should also restrict egress at the network level.
 - **Jobs are saved to disk but run in one process:** a crawl survives a restart if it had finished (one still running is reported as interrupted), and jobs do not scale beyond one process.

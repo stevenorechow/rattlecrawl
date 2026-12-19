@@ -160,16 +160,23 @@ function exitOnSignal(): void {
   }
 }
 
+// Exit only once what was written to stdout has left the process. Exiting
+// straight away cuts long output short when stdout is a pipe.
+function exitWhenFlushed(code: number): void {
+  process.exitCode = code;
+  process.stdout.write("", () => process.exit(code));
+}
+
 main().then(
   async (code) => {
     if (code >= 0) {
       await closeBrowser();
-      process.exit(code);
+      exitWhenFlushed(code);
     }
   },
   async (e: Error) => {
     process.stderr.write(`error: ${e.message}\n`);
     await closeBrowser();
-    process.exit(1);
+    exitWhenFlushed(1);
   },
 );
