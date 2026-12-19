@@ -10,7 +10,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc -p .",
-    "test": "tsc -p . && node --test dist/test/",
+    "test": "tsc -p . && node --test dist/test/*.test.js",
     "bench": "node dist/bench/bench.js"
   },
   "engines": {
@@ -19,5 +19,10 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
   }
 }

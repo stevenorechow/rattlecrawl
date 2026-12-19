@@ -1,0 +1,200 @@
+// One URL in, the formats asked for out, in the shape of Firecrawl's v1
+// scrape response so existing clients work unchanged.
+
+import { extractBrand, type Brand } from "./brand.js";
+import { trackChange, type ChangeResult } from "./changes.js";
+import { FetchError, fetchUrl } from "./fetch.js";
+import { toMarkdown, type Engine } from "./extract.js";
+import { extractJson, summarize } from "./llm.js";
+import { extractImages, extractLinks, extractMeta } from "./meta.js";
+import { render, renderAvailable, type Action } from "./render.js";
+
+export type Format =
+  | "markdown" | "html" | "rawHtml" | "links" | "images" | "screenshot" | "screenshot@fullPage"
+  | "json" | "summary" | "changeTracking" | "branding";
+
+export interface ScrapeOptions {
+  formats?: Format[];
+  onlyMainContent?: boolean;
+  waitFor?: number;
+  timeout?: number;
+  mobile?: boolean;
+  headers?: Record<string, string>;
+  actions?: Action[];
+  render?: "auto" | "always" | "never";
+  jsonOptions?: { schema?: Record<string, unknown>; prompt?: string };
+  changeTrackingOptions?: { tag?: string };
+  summaryLength?: "short" | "medium" | "long";
+}
+
+export interface ScrapeMetadata {
+  title?: string;
+  description?: string;
+  language?: string;
+  sourceURL: string;
+  url: string;
+  statusCode: number;
+  contentType: string;
+  canonical?: string;
+  ogImage?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogSiteName?: string;
+  favicon?: string;
+  rendered: boolean;
+  engine: Engine | "none";
+  extractMs: number;
+  fallbackReason?: string;
+  error?: string;
+}
+
+export interface ScrapeDocument {
+  markdown?: string;
+  html?: string;
+  rawHtml?: string;
+  links?: string[];
+  images?: string[];
+  screenshot?: string;
+  actions?: { screenshots: string[]; javascriptReturns: unknown[] };
+  json?: unknown;
+  summary?: string;
+  changeTracking?: ChangeResult;
+  branding?: Brand;
+  warning?: string;
+  metadata: ScrapeMetadata;
+}
+
+function cleanHtml(raw: string): string {
+  return raw
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/\s(on\w+)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+}
+
+function textLength(markdown: string): number {
+  return markdown.replace(/!?\[[^\]]*\]\([^)]*\)/g, " ").replace(/[#>*_`|\-\s]+/g, " ").trim().length;
+}
+
+function looksLikeAppShell(html: string, markdown: string): boolean {
+  const text = textLength(markdown);
+  if (text >= 300 || !/<script\b/i.test(html)) return false;
+  const appRoot = /<div[^>]+id=["'](root|app|__next|__nuxt|svelte)["']/i.test(html);
+  const needsJs = /<noscript[^>]*>[^<]*(enable|requires?|need) javascript/i.test(html);
+  return appRoot || needsJs || text < 40;
+}
+
+export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<ScrapeDocument> {
+  const formats = new Set<Format>(opts.formats?.length ? opts.formats : ["markdown"]);
+  const mainOnly = opts.onlyMainContent ?? true;
+  const wantsBrowser =
+    opts.render === "always" || !!opts.actions?.length || formats.has("screenshot") || formats.has("screenshot@fullPage") || !!opts.mobile;
+  let html = "";
+  let finalUrl = url;
+  let status = 0;
+  let contentType = "text/html";
+  let rendered = false;
+  let screenshot: string | undefined;
+  let actions: ScrapeDocument["actions"];
+  const warnings: string[] = [];
+
+  const doRender = async () => {
+    const r = await render(url, {
+      waitFor: opts.waitFor,
+      timeoutMs: opts.timeout,
+      screenshot: formats.has("screenshot") || formats.has("screenshot@fullPage"),
+      fullPage: formats.has("screenshot@fullPage"),
+      actions: opts.actions,
+      mobile: opts.mobile,
+      headers: opts.headers,
+    });
+    html = r.html;
+    finalUrl = r.url;
+    status = r.status;
+    contentType = "text/html";
+    rendered = true;
+    screenshot = r.screenshot;
+    if (opts.actions?.length) actions = { screenshots: r.actionScreenshots, javascriptReturns: r.actionResults };
+  };
+
+  if (wantsBrowser && opts.render !== "never") {
+    await doRender();
+  } else {
+    const res = await fetchUrl(url, { timeoutMs: opts.timeout, headers: opts.headers });
+    html = res.text;
+    finalUrl = res.url;
+    status = res.status;
+    contentType = res.contentType || "text/html";
+    if (res.truncated) warnings.push("response truncated at 10 MB");
+  }
+
+  const isHtml = /html|xml/i.test(contentType) || /^\s*</.test(html.slice(0, 200));
+  let markdown: string;
+  let engine: Engine | "none" = "none";
+  let extractMs = 0;
+  let fallbackReason: string | undefined;
+  if (isHtml) {
+    let meta0 = extractMeta(html, finalUrl);
+    let ex = await toMarkdown(html, meta0.base, mainOnly);
+    if (!rendered && opts.render !== "never" && status < 400 && looksLikeAppShell(html, ex.markdown) && (await renderAvailable())) {
+      try {
+        await doRender();
+        meta0 = extractMeta(html, finalUrl);
+        ex = await toMarkdown(html, meta0.base, mainOnly);
+      } catch (e) {
+        warnings.push(`browser render failed: ${(e as Error).message}`);
+      }
+    }
+    markdown = ex.markdown;
+    engine = ex.engine;
+    extractMs = ex.ms;
+    fallbackReason = ex.fallbackReason;
+  } else if (/json/i.test(contentType)) {
+    markdown = "```json\n" + html + "\n```\n";
+  } else if (/^text\//i.test(contentType)) {
+    markdown = html;
+  } else {
+    throw new FetchError(`unsupported content type ${contentType}`, "UNSUPPORTED_CONTENT", status);
+  }
+
+  const meta = isHtml ? extractMeta(html, finalUrl) : { base: finalUrl } as ReturnType<typeof extractMeta>;
+  const doc: ScrapeDocument = {
+    metadata: {
+      title: meta.title,
+      description: meta.description,
+      language: meta.language,
+      sourceURL: url,
+      url: finalUrl,
+      statusCode: status,
+      contentType,
+      canonical: meta.canonical,
+      ogImage: meta.ogImage,
+      ogTitle: meta.ogTitle,
+      ogDescription: meta.ogDescription,
+      ogSiteName: meta.ogSiteName,
+      favicon: meta.favicon,
+      rendered,
+      engine,
+      extractMs: Math.round(extractMs * 10) / 10,
+      fallbackReason,
+    },
+  };
+  if (status >= 400) doc.metadata.error = `HTTP ${status}`;
+  if (formats.has("markdown")) doc.markdown = markdown;
+  if (formats.has("rawHtml")) doc.rawHtml = html;
+  if (formats.has("html")) doc.html = cleanHtml(html);
+  if (formats.has("links")) doc.links = isHtml ? extractLinks(html, meta.base).map((l) => l.url) : [];
+  if (formats.has("images")) doc.images = isHtml ? extractImages(html, meta.base) : [];
+  if (screenshot) doc.screenshot = screenshot;
+  if (actions) doc.actions = actions;
+  if (formats.has("branding") && isHtml) doc.branding = await extractBrand(html, finalUrl);
+  if (formats.has("changeTracking")) doc.changeTracking = await trackChange(finalUrl, markdown, opts.changeTrackingOptions?.tag);
+  const page = { url: finalUrl, markdown };
+  const llm: Promise<void>[] = [];
+  if (formats.has("json")) {
+    llm.push(extractJson({ pages: [page], schema: opts.jsonOptions?.schema, prompt: opts.jsonOptions?.prompt }).then((r) => void (doc.json = r.data)));
+  }
+  if (formats.has("summary")) llm.push(summarize(page, opts.summaryLength).then((s) => void (doc.summary = s)));
+  await Promise.all(llm);
+  if (warnings.length) doc.warning = warnings.join("; ");
+  return doc;
+}
