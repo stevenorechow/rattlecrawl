@@ -1,54 +1,48 @@
 # The proof of the shipped binary: bazel clean, then a full build of the committed tree (no cached actions).
 # Progress lines are trimmed to one per action.
-start Sat Dec 19 13:47:07 UTC 2026; tree a594e0fce62b826d60a2eb976b4ce92078bbb442; compiler f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0  ../rattle/build/rattle
+start Sat Dec 19 14:03:15 UTC 2026; tree 2d9aebaa5699808721368a39139e57115016e7f0; compiler f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0  ../rattle/build/rattle
 Loading: 
 Loading: 0 packages loaded
 Analyzing: target //cli:rattlecrawl_extract (5 packages loaded, 6 targets configured)
 Analyzing: target //cli:rattlecrawl_extract (5 packages loaded, 6 targets configured)
 Analyzing: target //cli:rattlecrawl_extract (111 packages loaded, 4507 targets configured)
 INFO: Analyzed target //cli:rattlecrawl_extract (175 packages loaded, 8311 targets configured).
-[4 / 65] Action external/rattle+/bazel/compiler_logic.hashes; 0s linux-sandbox ... (2 actions, 1 running)
-[10 / 65] Running the interface step of @rattle//library/core:core; 1s linux-sandbox ... (2 actions running)
-[11 / 65] Checking the logic of @rattle//bazel:checked_logic; 1s linux-sandbox ... (3 actions, 1 running)
-[22 / 65] Checking the contracts of @rattle//library/core:core; 1s linux-sandbox ... (3 actions, 2 running)
-[26 / 65] Checking the contracts of @rattle//library/core:core; 2s linux-sandbox ... (3 actions, 2 running)
-[27 / 65] Checking the contracts of @rattle//library/core:core; 3s linux-sandbox ... (3 actions, 2 running)
-[28 / 65] Checking the contracts of @rattle//library/core:core; 10s linux-sandbox ... (2 actions, 1 running)
-[31 / 65] Checking the contracts of @rattle//library/global:global; 0s linux-sandbox ... (3 actions, 2 running)
-[33 / 65] Checking the contracts of @rattle//library/os:os; 1s linux-sandbox ... (3 actions, 2 running)
-[34 / 65] Checking the contracts of @rattle//library/alloc:alloc; 1s linux-sandbox ... (3 actions, 2 running)
-[35 / 65] Checking the contracts of @rattle//library/alloc:alloc; 3s linux-sandbox ... (3 actions, 1 running)
-[36 / 65] Checking the contracts of @rattle//library/alloc:alloc; 7s linux-sandbox ... (3 actions, 2 running)
-[37 / 65] Checking the theorem of @rattle//library/heap:heap; 2s linux-sandbox ... (3 actions, 2 running)
-[38 / 65] Checking the theorem of @rattle//library/alloc:alloc; 15s linux-sandbox ... (3 actions, 1 running)
-[39 / 65] Checking the theorem of @rattle//library/alloc:alloc; 18s linux-sandbox ... (3 actions, 1 running)
-[40 / 65] Checking the theorem of @rattle//library/alloc:alloc; 22s linux-sandbox ... (3 actions, 2 running)
-[42 / 65] Checking the theorem of @rattle//library/alloc:alloc; 23s linux-sandbox ... (3 actions, 2 running)
-[43 / 65] Checking the theorem of @rattle//library/os:os; 2s linux-sandbox ... (3 actions, 2 running)
-[44 / 65] Checking the theorem of @rattle//library/os:os; 3s linux-sandbox ... (3 actions, 1 running)
-[45 / 65] Checking the theorem of @rattle//library/core:core; 1s linux-sandbox ... (3 actions, 1 running)
-[46 / 65] Checking the theorem of @rattle//library/core:core; 205s linux-sandbox ... (3 actions running)
-[49 / 65] Checking the contracts of @rattle//library/std:std; 1s linux-sandbox ... (3 actions, 2 running)
-[51 / 65] Checking the contracts of @rattle//library/std:std; 16s linux-sandbox ... (2 actions running)
-[52 / 65] Checking the contracts of @rattle//library/std:std; 18s linux-sandbox ... (2 actions, 1 running)
-[53 / 65] Checking the contracts of @rattle//library/std:std; 21s linux-sandbox
-[54 / 65] [Prepa] Checking the contracts of //markdown:markdown
-[55 / 65] Checking the contracts of //markdown:markdown; 1s linux-sandbox ... (2 actions running)
-[56 / 65] Checking the theorem of @rattle//library/std:std; 1s linux-sandbox ... (3 actions, 1 running)
-[57 / 65] Checking the theorem of @rattle//library/std:std; 193s linux-sandbox ... (3 actions running)
-[58 / 65] Checking the theorem of //cli:rattlecrawl_extract; 3s linux-sandbox ... (3 actions running)
-[59 / 65] Checking the theorem of //markdown:markdown; 4s linux-sandbox ... (2 actions running)
-[60 / 65] Checking the typing of @rattle//library/std:std; 3s linux-sandbox ... (2 actions, 1 running)
-[61 / 65] Checking the typing of @rattle//library/std:std; 6s linux-sandbox ... (2 actions running)
-[62 / 65] Checking the typing of @rattle//library/std:std; 11s linux-sandbox ... (2 actions, 1 running)
-[64 / 65] Checking the typing of @rattle//library/std:std; 12s linux-sandbox
+[5 / 65] Executing genrule @@rattle+//:bootstrapped; 0s linux-sandbox ... (2 actions, 1 running)
+[9 / 65] Running the interface step of @rattle//library/core:core; 1s linux-sandbox ... (3 actions, 1 running)
+[11 / 65] Checking the logic of @rattle//bazel:checked_logic; 0s linux-sandbox ... (3 actions, 1 running)
+[23 / 65] Checking the logic of @rattle//bazel:checked_linux_logic; 1s linux-sandbox ... (3 actions, 1 running)
+[24 / 65] Checking the logic of @rattle//bazel:checked_linux_logic; 2s linux-sandbox ... (3 actions, 1 running)
+[27 / 65] Checking the logic of @rattle//bazel:checked_linux_logic; 3s linux-sandbox ... (3 actions, 2 running)
+[28 / 65] Checking the contracts of @rattle//library/core:core; 4s linux-sandbox ... (2 actions, 1 running)
+[29 / 65] Checking the theorem of @rattle//library/core:core.tests; 1s linux-sandbox ... (3 actions running)
+[33 / 65] Checking the contracts of @rattle//library/os:os; 1s linux-sandbox ... (3 actions, 1 running)
+[35 / 65] Checking the theorem of @rattle//library/global:global; 0s linux-sandbox ... (3 actions, 2 running)
+[37 / 65] Checking the theorem of @rattle//library/os:os; 0s linux-sandbox ... (3 actions, 2 running)
+[38 / 65] Checking the theorem of @rattle//library/os:os; 2s linux-sandbox ... (3 actions, 2 running)
+[39 / 65] Checking the contracts of @rattle//library/alloc:alloc; 5s linux-sandbox ... (3 actions, 1 running)
+[40 / 65] Checking the contracts of @rattle//library/alloc:alloc; 6s linux-sandbox ... (3 actions, 1 running)
+[41 / 65] Checking the contracts of @rattle//library/alloc:alloc; 10s linux-sandbox ... (3 actions, 1 running)
+[44 / 65] Checking the theorem of @rattle//library/alloc:alloc; 1s linux-sandbox ... (3 actions, 1 running)
+[45 / 65] Checking the theorem of @rattle//library/alloc:alloc; 3s linux-sandbox ... (3 actions, 2 running)
+[46 / 65] Checking the theorem of @rattle//library/alloc:alloc; 5s linux-sandbox ... (3 actions, 1 running)
+[47 / 65] Checking the theorem of @rattle//library/core:core; 1s linux-sandbox ... (3 actions, 1 running)
+[50 / 65] Checking the theorem of @rattle//library/heap:heap; 1s linux-sandbox ... (3 actions, 2 running)
+[53 / 65] Checking the contracts of @rattle//library/std:std; 1s linux-sandbox
+[54 / 65] [Prepa] Checking the contracts of //markdown:markdown ... (2 actions, 0 running)
+[55 / 65] Checking the contracts of //markdown:markdown; 1s linux-sandbox ... (2 actions, 1 running)
+[56 / 65] Checking the theorem of @rattle//library/std:std; 0s linux-sandbox ... (3 actions, 1 running)
+[57 / 65] Checking the theorem of //markdown:markdown; 2s linux-sandbox ... (3 actions, 2 running)
+[58 / 65] Checking the theorem of //markdown:markdown; 5s linux-sandbox ... (3 actions, 2 running)
+[61 / 65] Checking the typing of @rattle//library/std:std; 6s linux-sandbox ... (2 actions, 1 running)
+[62 / 65] Checking the typing of @rattle//library/std:std; 13s linux-sandbox ... (2 actions, 1 running)
+[64 / 65] Checking the typing of @rattle//library/std:std; 14s linux-sandbox
 INFO: Found 1 target...
 Target //cli:rattlecrawl_extract up-to-date:
   bazel-bin/cli/rattlecrawl_extract
-INFO: Elapsed time: 566.967s, Critical Path: 332.07s
+INFO: Elapsed time: 651.045s, Critical Path: 379.19s
 INFO: 65 processes: 5 internal, 60 linux-sandbox.
 INFO: Build completed successfully, 65 total actions
-exit=0 at Sat Dec 19 13:56:34 UTC 2026
+exit=0 at Sat Dec 19 14:14:07 UTC 2026
 compiler used: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0  bazel-out/k8-fastbuild/bin/external/rattle+/rattle
-binary: d706a200e7036fee8e79384ce759364ac8c4c050fbffa7c28767634b32203f17  bazel-bin/cli/rattlecrawl_extract
+binary: 77294ff7f9773233250950edfbe193cb3a15ead3ebe0b1179fa2c5c7978f17de  bazel-bin/cli/rattlecrawl_extract
 axioms files: 0

@@ -36,11 +36,13 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 
 - **What is proved:**
   - The binary has no undefined behaviour on any input. It cannot read or write out of bounds, use freed memory or otherwise break memory safety. The proof covers the whole program, Rattle's standard library included, and uses no axioms.
-  - Just over half of the extractor is total: it cannot panic, overflow, index out of bounds or loop forever, on any input. This covers character references, byte and tag classes, link resolution, attribute and tag scanning, the converter's state and its text output (`../extract/markdown/src/entities.rt`, `text.rt`, `url.rt`, `scan.rt` and `state.rt`; 1,135 of 2,088 lines). Like any Rattle program, it can still abort if memory or stack runs out. Two cross-function facts (counters below `usize::MAX`, table indexes in range) are guarded at run time rather than proved.
+  - The converter never crashes or hangs: every one of its 66 functions (`../extract/markdown/src/`) is `#[total]`, so it cannot panic, overflow, index out of bounds or loop forever, on any input.
 - **What is not proved:**
   - That the Markdown is right. Instead, a differential test checks that the binary's output is byte-identical to the TypeScript extractor's: `npm run diff -- opt/rattlecrawl_extract --cases 2000`.
-  - That the rest, in `lib.rt` (the tokenizer's main loop, the tag stack and the writer for elements), never aborts. It is in Rattle's Rust dialect, where an overflow or a bad index aborts the process; rattlecrawl then falls back to the TypeScript extractor for that page.
-  - Anything about time or memory use.
+  - Running out of memory or stack, which any Rattle program may abort on.
+  - The 57-line CLI wrapper that reads stdin and writes stdout, which is in Rattle's Rust dialect (memory-safe, but not proved total). If the binary fails, rattlecrawl falls back to the TypeScript extractor for that page.
+  - Some facts that hold across calls, such as nesting counts never going below zero, are checked at run time rather than proved. A failed check would change the output, not crash the process.
+  - Anything about time or memory use beyond termination.
 - **The manifest:** `opt/proof.json` records these claims, with the hashes of the binary, the compiler and the sources. `rattlecrawl engine` shows it only when its hash matches the binary in use; otherwise it says to treat the binary as unverified.
 - **Which engine ran:** every response reports it in `metadata.engine`. If the binary is missing or fails, the TypeScript extractor in `src/extract/convert.ts` produces the same output.
 - **Rebuilding it:** on x86-64 Linux with Rattle's compiler at `../rattle/build/rattle`, run `cd ../extract && bazel build //cli:rattlecrawl_extract`. That proves the extractor, Rattle's logic and its standard library. Building the compiler from source takes hours; see [`../rattle/README.md`](../rattle/README.md). For quick, unproved builds during the bootstrap, use `../extract/build-unproved.sh`.
