@@ -251,11 +251,13 @@ export function enrichPage(html: string, url: string, markdown: string): Enriche
 export function restoreTitle(html: string, markdown: string): string | null {
   if (/^\s*# \S/.test(markdown)) return null;
   const clean = (t: string) => decodeEntities(t.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
-  const heads = [...html.matchAll(/<h1\b[^>]*>([\s\S]{0,4000}?)<\/h1\s*>/gi)].slice(0, 20).map((m) => clean(m[1])).filter((t) => t.length >= 3 && t.length <= 300);
+  // Text inside scripts, styles, templates and comments is not on the page.
+  const page = html.slice(0, 4 * 1024 * 1024).replace(/<!--[\s\S]*?-->|<(script|style|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  const heads = [...page.matchAll(/<h1\b[^>]*>([\s\S]{0,4000}?)<\/h1\s*>/gi)].slice(0, 20).map((m) => clean(m[1])).filter((t) => t.length >= 3 && t.length <= 300);
   if (!heads.length) return null;
   // Prefer the <h1> that the <title> repeats: pages also put <h1> in dialogs
   // and banners.
-  const pageTitle = clean(/<title\b[^>]*>([\s\S]{0,2000}?)<\/title\s*>/i.exec(html)?.[1] ?? "").toLowerCase();
+  const pageTitle = clean(/<title\b[^>]*>([\s\S]{0,2000}?)<\/title\s*>/i.exec(page)?.[1] ?? "").toLowerCase();
   const title = heads.find((t) => pageTitle.includes(t.toLowerCase())) ?? heads[0];
   const flat = markdown.replace(/[*_`\[\]]/g, "").replace(/\s+/g, " ");
   if (flat.slice(0, 3000).includes(title)) return null;

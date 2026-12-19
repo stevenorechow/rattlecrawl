@@ -163,6 +163,7 @@ test("the page's <h1> is restored when main-content extraction left it out", asy
   assert.equal(restoreTitle(html, "Body\n\n# An answer's heading\n"), "# How do I undo a commit?\n\nBody\n\n# An answer's heading\n");
   assert.equal(restoreTitle(html, "Intro: **How do I undo a commit?**\n"), null);
   assert.equal(restoreTitle("<p>no heading</p>", "x"), null);
+  assert.equal(restoreTitle(`<script>root.innerHTML = "<h1>Built by script</h1>"</script><!-- <h1>Old</h1> -->`, ""), null);
   const modal = `<title>How do I undo a commit? - Q&amp;A</title><h1 class="modal">Join the site</h1>${html}`;
   assert.equal(restoreTitle(modal, "Body\n"), "# How do I undo a commit?\n\nBody\n");
 });
