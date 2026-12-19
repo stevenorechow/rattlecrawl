@@ -118,6 +118,9 @@ test("a page's publisher loses to the site's own name and home-page logo", async
   const b = await extractBrand(html, "https://wiki.example/wiki/Main_Page", false);
   assert.equal(b.name, "Wikipedia, the free encyclopedia");
   assert.equal(b.logo, "https://wiki.example/static/wordmark.svg");
+  // "logout" and other companies' logos are not the site's logo link.
+  const other = await extractBrand(`<a href="/account/logout" class="logout"><img src="/exit.png"></a><a href="/customers" class="customer-logo"><img src="/acme.png"></a><a href="/x" class="logo-wall"><img src="/wall.png"></a>`, "https://s.example/p", false);
+  assert.doesNotMatch(other.logo ?? "", /exit|acme|wall/);
 });
 
 test("the primary colour is the buttons' colour, not the most used one", async () => {

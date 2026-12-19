@@ -442,6 +442,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
     if (!brandStyles && opts.render !== "never" && (await browserInstalled()) && (await renderAvailable())) {
       try {
         brandStyles = (await render(finalUrl, { brandStyles: true, timeoutMs: opts.timeout, headers, locale: languages[0] })).brandStyles;
+        if (!brandStyles) warnings.push("brand colours from stylesheets only; the page's styles could not be read in the browser");
       } catch (e) {
         warnings.push(`brand colours from stylesheets only; the browser failed: ${(e as Error).message}`);
       }
@@ -464,5 +465,6 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
 export async function scrapeBrand(url: string, opts: { timeout?: number } = {}): Promise<Brand> {
   const doc = await scrape(url, { formats: ["branding"], timeout: opts.timeout });
   if (!doc.branding) throw new FetchError(doc.warning ?? `no brand: ${url} is not an HTML page`, "BLOCKED", doc.metadata.statusCode);
-  return doc.branding;
+  const warning = [doc.warning, doc.branding.warning].filter(Boolean).join("; ");
+  return warning ? { ...doc.branding, warning } : doc.branding;
 }

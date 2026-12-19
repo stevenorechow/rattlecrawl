@@ -24,6 +24,8 @@ export interface Brand {
   colors: { value: string; count: number }[];
   fonts: { family: string; count: number }[];
   socials: string[];
+  /** Why some of this may be missing: a browser or stylesheet that failed. */
+  warning?: string;
 }
 
 const SOCIAL = /^(https?:\/\/)?(www\.)?(twitter\.com|x\.com|github\.com|linkedin\.com|facebook\.com|instagram\.com|youtube\.com|tiktok\.com|mastodon\.social|bsky\.app)\//i;
@@ -101,6 +103,11 @@ function primaryFromCss(css: string): string | undefined {
 
 // The logo in the link to the site's home page, which is where most sites
 // put it: an inline <svg> (returned as a data: URL) or an <img>.
+// "logo" as a word in a link's class, id or label ("mw-logo", "site-logo"),
+// not "logout"; and not other companies' logos.
+export const LOGO_LINK = /(^|[\s_"'-])logo([\s_"'-]|$)/i;
+export const NOT_OWN_LOGO = /customer|partner|client|case-study|logo-?(wall|cloud|grid|carousel)/i;
+
 function homeLinkLogo(html: string, pageUrl: string, base: string): string | undefined {
   const origin = new URL(pageUrl).origin;
   const page = html.slice(0, 2 * 1024 * 1024).replace(/<!--[\s\S]*?-->|<(script|style|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, " ");
@@ -116,7 +123,7 @@ function homeLinkLogo(html: string, pageUrl: string, base: string): string | und
     // The home page ("/" or one locale segment such as "/en-US/"), or any
     // same-site link the markup itself calls the logo.
     const home = /^\/([a-z]{2}(-[a-z]{2,4})?\/?)?$/i.test(target.pathname) && !target.search;
-    if (target.origin !== origin || !(home || /logo/i.test(m[0].replace(m[1], "")))) continue;
+    if (target.origin !== origin || !(home || LOGO_LINK.test(m[0].replace(m[1], "")) && !NOT_OWN_LOGO.test(m[0]))) continue;
     const start = m.index! + m[0].length;
     const end = page.indexOf("</a>", start);
     if (end < 0 || end - start > 64 * 1024) continue;
@@ -222,7 +229,12 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
     // Same-origin sheets first; many sites serve CSS from a CDN host.
     const ordered = [...sheets.filter((s) => new URL(s).origin === origin), ...sheets.filter((s) => new URL(s).origin !== origin)];
     const got = await Promise.allSettled(ordered.slice(0, 6).map((s) => fetchUrl(s, { timeoutMs: 8000, maxBytes: 2 * 1024 * 1024 })));
-    for (const g of got) if (g.status === "fulfilled" && g.value.status < 400) css.push(g.value.text);
+    let failed = 0;
+    for (const g of got) {
+      if (g.status === "fulfilled" && g.value.status < 400) css.push(g.value.text);
+      else failed++;
+    }
+    if (failed) brand.warning = `${failed} of ${Math.min(ordered.length, 6)} stylesheets could not be fetched`;
   }
   const all = css.join("\n");
   const colors = new Map<string, number>();

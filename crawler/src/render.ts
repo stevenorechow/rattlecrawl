@@ -90,7 +90,8 @@ const BRAND_STYLES_SCRIPT = `(() => {
     try { u = new URL(a.href, location.href); } catch { continue; }
     if (u.origin !== location.origin) continue;
     const home = /^\\/([a-z]{2}(-[a-z]{2,4})?\\/?)?$/i.test(u.pathname) && !u.search;
-    const marked = /logo/i.test((a.className && a.className.baseVal !== undefined ? a.className.baseVal : a.className) + " " + a.id + " " + (a.getAttribute("aria-label") || ""));
+    const attrs = (a.className && a.className.baseVal !== undefined ? a.className.baseVal : a.className) + " " + a.id + " " + (a.getAttribute("aria-label") || "");
+    const marked = /(^|[\\s_"'-])logo([\\s_"'-]|$)/i.test(attrs) && !/customer|partner|client|case-study|logo-?(wall|cloud|grid|carousel)/i.test(attrs);
     if (!home && !marked) continue;
     for (const el of a.querySelectorAll("svg, img")) {
       if (el.closest("svg") !== el && el.tagName.toLowerCase() === "svg") continue;
