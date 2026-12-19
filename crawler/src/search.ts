@@ -22,7 +22,7 @@ export interface SearchOptions {
 }
 
 async function brave(query: string, limit: number, o: SearchOptions): Promise<SearchResult[]> {
-  const u = new URL("https://api.search.brave.com/res/v1/web/search");
+  const u = new URL(process.env.RATTLECRAWL_BRAVE_URL ?? "https://api.search.brave.com/res/v1/web/search");
   u.searchParams.set("q", query);
   u.searchParams.set("count", String(Math.min(limit, 20)));
   if (o.country) u.searchParams.set("country", o.country);
