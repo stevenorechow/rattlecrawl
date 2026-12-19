@@ -1,7 +1,8 @@
 // HTTP fetching with redirects checked hop by hop, a size cap, a timeout and
 // charset decoding. Private and loopback addresses are refused unless
 // RATTLECRAWL_ALLOW_PRIVATE=1, so a hosted instance cannot be used to reach
-// its own network.
+// its own network. Behind a proxy, a name the host cannot resolve itself is
+// left for the proxy to resolve (see checkTarget).
 
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
@@ -104,7 +105,18 @@ export async function checkTarget(url: URL): Promise<void> {
   if (host === "localhost" || host.endsWith(".localhost")) {
     throw new FetchError(`refusing private host ${host}`, "PRIVATE_ADDRESS");
   }
-  const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+  let addresses: { address: string }[];
+  try {
+    addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+  } catch (e) {
+    // Behind a proxy, the proxy resolves names and some hosts (sandboxes,
+    // locked-down networks) have no resolver of their own. Then the name is
+    // left to the proxy, and which addresses it may reach is the proxy's
+    // policy. Without a proxy, a name that does not resolve is an error.
+    const code = (e as NodeJS.ErrnoException).code;
+    if (proxyInUse() !== "none" && (code === "ENOTFOUND" || code === "EAI_AGAIN")) return;
+    throw e;
+  }
   for (const a of addresses) {
     if (isPrivateAddress(a.address)) {
       throw new FetchError(`refusing private address ${a.address} for ${host}`, "PRIVATE_ADDRESS");
