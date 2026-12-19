@@ -36,10 +36,10 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 
 - **What is proved:**
   - The binary has no undefined behaviour on any input. It cannot read or write out of bounds, use freed memory or otherwise break memory safety. The proof covers the whole program, Rattle's standard library included, and uses no axioms.
-  - Character-reference decoding (`../extract/markdown/src/entities.rt`) is total: it cannot panic, overflow, index out of bounds or loop forever, on any input.
+  - The helpers are total: they cannot panic, overflow, index out of bounds or loop forever, on any input. These are character-reference decoding, byte classes and case-insensitive matching, tag names, link resolution, and attribute and tag scanning (`../extract/markdown/src/entities.rt`, `text.rt`, `url.rt` and `scan.rt`). That is 835 of the extractor's 2,055 lines.
 - **What is not proved:**
   - That the Markdown is right. Instead, a differential test checks that the binary's output is byte-identical to the TypeScript extractor's: `npm run diff -- opt/rattlecrawl_extract --cases 2000`.
-  - That the rest of the converter never aborts. It is in Rattle's Rust dialect, where an overflow or a bad index aborts the process; rattlecrawl then falls back to the TypeScript extractor for that page.
+  - That the state machine in `lib.rt` (the tokenizer's main loop, the tag stack and the writer) never aborts. It is in Rattle's Rust dialect, where an overflow or a bad index aborts the process; rattlecrawl then falls back to the TypeScript extractor for that page.
   - Anything about time or memory use.
 - **The manifest:** `opt/proof.json` records these claims, with the hashes of the binary, the compiler and the sources. `rattlecrawl engine` shows it only when its hash matches the binary in use; otherwise it says to treat the binary as unverified.
 - **Which engine ran:** every response reports it in `metadata.engine`. If the binary is missing or fails, the TypeScript extractor in `src/extract/convert.ts` produces the same output.
