@@ -1,10 +1,10 @@
 {
   "binary_sha256": "3bc78dd2fd77092e976393ff53338039b996ce3211f5e3591674456eddca4d0b",
-  "verified_at": "2026-12-19T12:42:49Z",
+  "verified_at": "2026-12-19T13:02:32Z",
   "build": "cd extract && bazel build //cli:rattlecrawl_extract (o3; the binary is the verdict step's output). Log: extract/proof.log",
   "compiler": {
     "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
-    "note": "rattle/build/stage2/rattle from ./bootstrap.sh. Later stages rebuild the same source; the rattle executable is trusted, not verified, at every stage."
+    "note": "rattle/build/rattle, the final compiler from ./bootstrap.sh (stages 4 and 5 equal). An earlier run with the stage-2 compiler (sha256 3afba12bb911d519...) proved the same sources and produced the same binary. The rattle executable is trusted, not verified."
   },
   "sources_sha256": {
     "extract/markdown/src/lib.rt": "e2226c93c8b5f7456222e74385d55c7372d25e2caa9d4ef469b03bf8ec1ed528",
