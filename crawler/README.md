@@ -2,7 +2,7 @@
 
 rattlecrawl turns web pages into clean Markdown for LLMs. It has the same jobs as Firecrawl and Webclaw: scrape, crawl, map, search, structured extraction, summaries and research. It speaks Firecrawl's REST API, so existing clients work, and it runs as an MCP server for Claude and ChatGPT.
 
-The HTML-to-Markdown step can run in a binary built with [Rattle](../rattle), a Rust-like language whose compiler proves programs correct against their contracts. See [The proved extractor](#the-proved-extractor).
+The HTML-to-Markdown step runs in a binary built with [Rattle](../rattle), a Rust-like language whose compiler proves programs correct against their contracts. See [The proved extractor](#the-proved-extractor). [`../SIDE_BY_SIDE.md`](../SIDE_BY_SIDE.md) compares it with Firecrawl and Webclaw on 28 real pages.
 
 ## Quick start
 
@@ -21,18 +21,23 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 
 | Variable | Purpose |
 |---|---|
-| `RATTLECRAWL_EXTRACTOR` | Path to the Rattle-built extractor binary, such as `opt/rattlecrawl_extract` |
+| `RATTLECRAWL_EXTRACTOR` | Path to the Rattle-built extractor binary. Default: the bundled `opt/rattlecrawl_extract`. `none` uses the TypeScript extractor. |
 | `RATTLECRAWL_ENGINE=typescript` | Uses the TypeScript extractor even when a binary is set |
 | `RATTLECRAWL_PROOF_MANIFEST` | The binary's proof manifest, if it is not `proof.json` beside the binary |
 | `RATTLECRAWL_API_KEY` | Bearer key that `serve` requires. Without it the server is open, so keep it on localhost. |
 | `ANTHROPIC_API_KEY` | Enables JSON extraction, summaries and research. The model is `RATTLECRAWL_MODEL`, default `claude-opus-5-5`. |
 | `BRAVE_API_KEY`, `SEARXNG_URL` | Search provider. With neither set, search uses DuckDuckGo's HTML page, which is best effort. |
 | `RATTLECRAWL_ALLOW_PRIVATE=1` | Allows fetching private and loopback addresses. These are refused by default. |
-| `RATTLECRAWL_STATE_DIR` | Where change tracking stores earlier versions of pages |
+| `RATTLECRAWL_STATE_DIR` | Where change tracking, jobs and browser profiles are stored |
+| `RATTLECRAWL_JOBS_DIR` | Where crawl, batch and research jobs are saved, if not under the state directory |
+| `RATTLECRAWL_KEYS_FILE` | API keys with rate limits and monthly credits (see `src/accounts.ts`) |
+| `RATTLECRAWL_PUBLIC_URL` | The server's public address, used in OAuth metadata |
+| `RATTLECRAWL_PROXY` | Outbound proxy for fetches and the browser |
+| `RATTLECRAWL_REDDIT_URL` | Base URL for Reddit's JSON endpoint (for tests) |
 
 ## The proved extractor
 
-`opt/rattlecrawl_extract` is the extractor in [`../extract`](../extract), compiled and proved by Rattle. Set `RATTLECRAWL_EXTRACTOR` to its path to use it; the Docker image does this.
+`opt/rattlecrawl_extract` is the extractor in [`../extract`](../extract), compiled and proved by Rattle. It is the default engine; the Docker image uses it too.
 
 - **What is proved:**
   - The binary has no undefined behaviour on any input. It cannot read or write out of bounds, use freed memory or otherwise break memory safety. The proof covers the whole program, Rattle's standard library included, and uses no axioms.
@@ -45,6 +50,7 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
   - Anything about time or memory use beyond termination.
 - **The manifest:** `opt/proof.json` records these claims, with the hashes of the binary, the compiler and the sources. `rattlecrawl engine` shows it only when its hash matches the binary in use; otherwise it says to treat the binary as unverified.
 - **Which engine ran:** every response reports it in `metadata.engine`. If the binary is missing or fails, the TypeScript extractor in `src/extract/convert.ts` produces the same output.
+- **What runs outside the proof:** after the converter, TypeScript may add the page's `<h1>` (when main-content extraction left it out), product details from JSON-LD, video details and a caption transcript. `metadata.appended` lists what was added. Reddit threads are built from Reddit's JSON, not by the converter, and `metadata.source` says so.
 - **Rebuilding it:** on x86-64 Linux with Rattle's compiler at `../rattle/build/rattle`, run `cd ../extract && bazel build //cli:rattlecrawl_extract`. That proves the extractor, Rattle's logic and its standard library. Building the compiler from source takes hours; see [`../rattle/README.md`](../rattle/README.md). For quick, unproved builds during the bootstrap, use `../extract/build-unproved.sh`.
 
 [`../VIABILITY.md`](../VIABILITY.md) has the measurements.
@@ -53,11 +59,13 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 
 | Method | Path | Body |
 |---|---|---|
-| POST | `/v1/scrape` | `url`, `formats` (`markdown`, `html`, `rawHtml`, `links`, `images`, `screenshot`, `screenshot@fullPage`, `json`, `summary`, `changeTracking`, `branding`), `onlyMainContent`, `waitFor`, `actions`, `mobile`, `jsonOptions`, `render` |
+| POST | `/v1/scrape` | `url`, `formats` (`markdown`, `html`, `rawHtml`, `links`, `images`, `screenshot`, `screenshot@fullPage`, `json`, `summary`, `changeTracking`, `branding`, and more), `onlyMainContent`, `waitFor`, `actions`, `mobile`, `jsonOptions`, `render`, `maxAge`, `profile`. Product pages also return `product`; YouTube pages return `video` with a transcript. |
 | POST | `/v1/batch/scrape`, then GET `/v1/batch/scrape/:id` | `urls` and scrape options |
 | POST | `/v1/crawl`, then GET and DELETE `/v1/crawl/:id` | `url`, `limit`, `maxDepth`, `includePaths`, `excludePaths`, `allowSubdomains`, `ignoreRobotsTxt`, `scrapeOptions` |
 | POST | `/v1/map` | `url`, `search`, `limit`, `includeSubdomains` |
-| POST | `/v1/search` | `query`, `limit`, `scrapeOptions` |
+| POST | `/v1/search` | `query`, `limit`, `scrapeOptions`, `sources` (`web`, `images`) |
+| POST | `/v1/llmstxt`, `/v1/deep-research`, then GET `/:id` | `url`, `maxUrls`; `query` |
+| GET | `/v1/team/credit-usage` | Credits used and left this month for the calling key |
 | POST | `/v1/extract` | `urls` (a URL ending in `/*` is crawled), `prompt`, `schema` |
 | POST | `/v1/research` | `question` |
 | POST | `/v1/brand` | `url` |
@@ -67,14 +75,15 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 
 - **Claude Desktop or Claude Code, local.** Add an MCP server whose command is `node /path/to/crawler/dist/cli.js mcp`.
 - **claude.ai custom connector.** Point it at `https://your-host/mcp` and choose API key, sent as "Authorization: Bearer". The key is `RATTLECRAWL_API_KEY`.
-- **ChatGPT connector (developer mode).** ChatGPT offers only OAuth or no authentication, so use the URL `https://your-host/mcp/<RATTLECRAWL_API_KEY>` with "No authentication". The key then appears in that URL, so treat the URL as a secret.
+- **ChatGPT connector (developer mode).** Choose OAuth: the server registers ChatGPT as a client and asks the user for their rattlecrawl API key on its sign-in page. Without OAuth, use `https://your-host/mcp/<RATTLECRAWL_API_KEY>` with "No authentication"; the key then appears in that URL, so treat the URL as a secret.
+- **Credits:** every tool result ends with the credits that call used and, for keys with a monthly limit, how many are left. A scrape that fails is refunded.
 
 The MCP tools are:
 
 - `search` and `fetch`, in the shape ChatGPT expects;
-- `rattlecrawl_scrape`, `rattlecrawl_batch_scrape`, `rattlecrawl_crawl` and `rattlecrawl_crawl_status`;
-- `rattlecrawl_map`, `rattlecrawl_search`, `rattlecrawl_extract`, `rattlecrawl_summarize` and `rattlecrawl_research`;
-- `rattlecrawl_brand`, `rattlecrawl_diff` and `rattlecrawl_engine`.
+- `rattlecrawl_scrape`, `rattlecrawl_interact`, `rattlecrawl_batch_scrape`, `rattlecrawl_crawl` and `rattlecrawl_crawl_status`;
+- `rattlecrawl_map`, `rattlecrawl_search` (web or images), `rattlecrawl_extract`, `rattlecrawl_summarize`, `rattlecrawl_research` and `rattlecrawl_llmstxt`;
+- `rattlecrawl_brand`, `rattlecrawl_diff`, `rattlecrawl_profiles` and `rattlecrawl_engine`.
 
 ## Tests and benchmarks
 
@@ -82,4 +91,7 @@ The MCP tools are:
 npm test                                   # unit and integration tests against a local site
 npm run bench                              # quality vs Firecrawl and speed, on fixtures/ (not in git)
 npm run diff -- path/to/rattlecrawl_extract  # Rattle binary vs TypeScript, byte for byte, plus hostile inputs
+npm run targeted                           # 560 targeted cases, binary vs TypeScript
+node dist/bench/sbs.js DIR                 # side-by-side: rattlecrawl on DIR/<page>/raw.html
+python3 -I bench/sbs/checks.py DIR         # score fc.md, wc.md and rc.md against the checklist
 ```

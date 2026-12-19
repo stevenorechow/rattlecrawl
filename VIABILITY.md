@@ -1,10 +1,11 @@
 # Rattlecrawl: viability report
 
-Status: **morning report**. Last update: 2026-12-19 14:25 UTC. Everything below was measured in this container unless it says otherwise.
+Status: **morning report**. Last update: 2026-12-19 16:30 UTC. Everything below was measured in this container unless it says otherwise.
 
 ## Bottom line
 
-- **The product works.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
+- **The product works offline; it has never fetched a real website.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
+- **Side by side with Firecrawl and Webclaw** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)): on the same HTML, rattlecrawl's extraction is level with Firecrawl's (66 of 71 checked facts against 67 on a held-out set, 64 before one fix) and ahead of Webclaw's. Fetching decided more of the comparison than extraction: Firecrawl fetched 26 of 28 pages and Webclaw 22, while rattlecrawl fetched none, because this environment blocks public websites. **It does not beat both.** Firecrawl's brand colours are also better.
 - **The Rattle extractor is proved, and it works.**
   - **It is proved never to crash or hang on any input.** Every function of the HTML-to-Markdown converter (66 functions, 2,150 lines) is `#[total]`: it cannot panic, overflow, index out of bounds or loop forever, on any input, and none has a precondition.
   - **Memory safety is proved for the whole binary:** no out-of-bounds access, use after free or other undefined behaviour, on any input. No axioms are involved, because there is no foreign code.
@@ -28,6 +29,15 @@ Status: **morning report**. Last update: 2026-12-19 14:25 UTC. Everything below 
 
 | Component | Written | Builds | Tested |
 |---|---|---|---|
+| Side-by-side runner and checklist (`crawler/src/bench/sbs.ts`, `crawler/bench/sbs/checks.py`) | yes | yes | yes: 28 real pages fetched by Firecrawl and Webclaw, see SIDE_BY_SIDE.md |
+| Product data (JSON-LD, gallery images), YouTube video data and captions, the page's `<h1>` when main-content extraction drops it | yes | yes | yes, on real pages' HTML; caption download against a mock |
+| Reddit threads with comments, through Reddit's JSON endpoint | yes | yes | against a mock |
+| Office documents (Word, Excel, PowerPoint) | yes | yes | yes (generated files; also in the Docker image) |
+| Bot-check detection, retry in a browser, outbound proxy | yes | yes | against local block pages only |
+| Crawl, batch and research jobs saved to disk | yes | yes | yes: a crawl job survives a Docker restart |
+| API keys with rate limits and monthly credits; credits shown per MCP call; refunds for failed scrapes | yes | yes | yes (localhost and Docker) |
+| OAuth 2.1 sign-in for MCP (dynamic registration, PKCE) | yes | yes | yes (localhost; not with Claude or ChatGPT themselves) |
+| Image search (Brave, SearXNG, DuckDuckGo), llms.txt, saved browser profiles, cache (`maxAge`) | yes | yes | against mocks and localhost |
 | TypeScript extractor (`crawler/src/extract/convert.ts`) | yes | yes | yes: 10 real pages vs Firecrawl, plus generated hostile inputs (no crash) |
 | Scrape: fetch, redirects, charset, size cap, metadata, links, images | yes | yes | yes (localhost) |
 | Browser rendering (Playwright): automatic for JavaScript-built pages, screenshots, actions | yes | yes | yes (localhost): rendering, screenshots, and wait, click, write, scroll, screenshot and JavaScript actions |
@@ -35,16 +45,16 @@ Status: **morning report**. Last update: 2026-12-19 14:25 UTC. Everything below 
 | Map: sitemaps, sitemap indexes, gzip, page links, search filter | yes | yes | yes (localhost; gzip and indexes untested) |
 | Batch scrape, crawl jobs with status and cancel | yes | yes | yes (localhost): crawl jobs, and a batch of four URLs including a 404 |
 | Change tracking, with a line diff | yes | yes | yes (localhost): "new", then "same", then "changed" with a diff after an edit |
-| Brand extraction: name, logo, colours, fonts, socials | yes | yes | yes (one localhost page) |
+| Brand extraction: name, logo, primary colour, colours, fonts, socials | yes | yes | yes: Stripe's real HTML (name and logo right; primary colour wrong offline) and local pages |
 | Search: Brave, SearXNG, DuckDuckGo HTML | yes | yes | DuckDuckGo result parsing only; no live provider call |
-| LLM extract, summary, research (Claude API, `claude-opus-5-5`) | yes | yes | no: there is no API key in this environment |
+| LLM extract, summary, research (Claude API, `claude-opus-5-5`) | yes | yes | against a local mock of the API only: there is no API key in this environment |
 | REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, batch, map, crawl, brand and auth tested |
 | MCP over Streamable HTTP (`/mcp`, or `/mcp/<key>` for ChatGPT) | yes | yes | yes: tools listed and called with the official MCP client |
 | MCP over stdio (`rattlecrawl mcp`) | yes | yes | yes: tools listed and called |
 | Rattle extractor (`extract/`: a 2,150-line converter in plain Rattle and a 57-line CLI) | yes | **proved**: memory safety for the whole binary; the converter also total | yes: byte-identical to TypeScript on 4,112 runs of random and real inputs and 560 targeted cases, no crashes; the product's 22 tests pass with it as the engine |
 | Differential harness, Rattle vs TypeScript (`crawler/src/bench/diff.ts`) | yes | yes | yes, against the proved binary |
 
-22 automated tests pass (`cd crawler && npm test`), both with the TypeScript engine and with the proved Rattle binary.
+75 automated tests pass (`cd crawler && npm test`), with the proved Rattle binary, which is now the default engine. The earlier suite also passed with the TypeScript engine.
 
 ## Extraction quality and speed
 
@@ -87,7 +97,8 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
   - The prover checks the proofs for real: weakening an invariant, removing a bound check, or introducing an uncapped value or an off-by-one bound on purpose each made the full build fail with the goal that was no longer provable.
   - Time: about 70 minutes of wall-clock time, from 12:54 to 14:03 UTC by file timestamps. The helpers that work on one range of the input went quickly. The state machine took a probe, which found 68 open goals about facts that hold across calls, and then one rewrite that guards them.
 - **How the product uses it:**
-  - The product runs it as a subprocess when `RATTLECRAWL_EXTRACTOR` is set, and falls back to TypeScript if it fails.
+  - The product runs it as a subprocess by default (the binary ships at `crawler/opt/rattlecrawl_extract`), and falls back to TypeScript if it fails. `RATTLECRAWL_EXTRACTOR=none` forces TypeScript.
+  - Code that adds to the Markdown after the converter runs is outside the proof: the restored `<h1>`, product and video sections, and transcripts. Responses list those sections in `metadata.appended`. Reddit threads come from Reddit's JSON, not the converter, and say so in `metadata.source`.
   - Every response's `metadata.engine` says which engine ran.
   - `rattlecrawl engine` (and the MCP tool `rattlecrawl_engine`) shows the proof manifest, `crawler/opt/proof.json` (read from beside the binary), only if the hash it records matches the binary in use. Otherwise it says to treat the binary as unverified.
 - **The proof runs:**
@@ -118,18 +129,20 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 | Crawl with robots.txt and sitemaps | yes | yes | yes, tested |
 | Map | yes | yes | yes, tested |
 | Batch scrape | yes | yes | tested on localhost |
-| Search | yes (own index and partners) | yes | written; needs a Brave key or a SearXNG instance for reliable results |
-| LLM JSON extraction with a schema | yes | yes | written, untested (needs an Anthropic key) |
-| Summaries | yes | yes | written, untested |
-| Deep research | yes | yes | written, untested |
+| Search, including images | yes (own index and partners) | yes | written, tested against mocks; needs a Brave key or a SearXNG instance for reliable results |
+| LLM JSON extraction with a schema | yes | yes | written, tested against a mock (needs an Anthropic key); missing values come back null, not 0 |
+| Summaries | yes | yes | written, tested against a mock |
+| Deep research | yes | yes | written, tested against a mock |
 | Change tracking | yes | no | tested on localhost |
-| Brand extraction | yes | yes | tested on one localhost page |
+| Brand extraction | yes, best of the three on Stripe | yes, but no colours or logo on Stripe | name and logo right on Stripe's HTML; primary colour wrong offline |
+| Product data, YouTube captions, Reddit threads | yes, except Reddit (refused) | yes | product data on real pages; captions and Reddit against mocks |
 | PDF documents | yes | partial | yes, tested (text through pdf.js; no OCR, tables or layout) |
-| Office documents (Word, Excel, PowerPoint) | yes | partial | **no**: returns `UNSUPPORTED_CONTENT` |
-| Anti-bot handling, residential proxies, CAPTCHA | yes | partial | **no** |
-| Hosted service, accounts, billing, dashboard | yes | yes | **no** |
+| Office documents (Word, Excel, PowerPoint) | yes | partial | yes, tested (not legacy .doc, .xls, .ppt) |
+| Anti-bot handling, residential proxies, CAPTCHA | yes | partial | **partial**: detects bot checks and retries in a browser, through your own proxy if set; no CAPTCHA solving, untested on real sites |
+| Hosted service, accounts, billing, dashboard | yes | yes | API keys, rate limits and monthly credits; **no** hosting, billing or dashboard |
+| Credits shown per MCP call | no | no | yes, tested |
 | MCP for Claude | yes | yes | yes, tested over stdio and HTTP |
-| MCP for ChatGPT | yes | yes | yes, via `/mcp/<key>` (see below); not tested with ChatGPT itself |
+| MCP for ChatGPT | yes | yes | yes, via OAuth or `/mcp/<key>` (see below); not tested with ChatGPT itself |
 | Formally verified extractor | no | no | **yes**: memory safety proved for the whole binary, and the converter proved never to crash or hang; output correctness tested, not proved |
 
 ## Connecting to Claude and ChatGPT
@@ -141,21 +154,26 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
   - OpenAI's custom MCP guide lists OAuth, no authentication, or both. It does not offer an API-key header.
   - The server therefore also accepts the key in the path, `/mcp/<key>`, so ChatGPT can connect in "No authentication" mode. Firecrawl's hosted MCP uses the same pattern.
   - The drawback: the key appears in URLs and in logs.
-  - A multi-user hosted product would need OAuth, which is not built.
+  - OAuth 2.1 is now built as well: clients register themselves, the user pastes their rattlecrawl API key on the sign-in page, and the client gets a token for that key. It is tested on localhost, not with ChatGPT or claude.ai.
 
 ## Known gaps and risks
 
-- **Never run against real sites from here:** the real-site fetch path, all three search providers, every LLM path, and ChatGPT itself.
+- **Never run against real sites from here:** the real-site fetch path, bot-check retries, all three search providers, every LLM path, Reddit's JSON endpoint, YouTube caption downloads, and ChatGPT itself.
+- **OAuth state grows without bound:** registered clients and issued codes are kept in memory with no limit, so a public deployment needs a cap or expiry first.
 - **DNS rebinding:** the private-address guard resolves DNS separately from the fetch. Rebinding could get past it, so a hosted deployment should also restrict egress at the network level.
-- **Job store is in memory:** crawl and batch jobs are lost on restart, and they do not scale beyond one process.
+- **Jobs are saved to disk but run in one process:** a crawl survives a restart if it had finished (one still running is reported as interrupted), and jobs do not scale beyond one process.
+- **The private-address check resolves DNS itself:** behind a proxy that resolves names for its clients, as in this container, that lookup can fail before the request is sent.
 - **Fallback model on refusal:** LLM calls send `fallbacks: "default"` (the server-side fallback beta). If Claude declines a request, the API retries it on a fallback model.
-- **The Docker image** builds and runs. In the container, against a local page, I checked health, auth, scraping with the Rattle engine and its manifest, JavaScript rendering with a screenshot, and MCP over HTTP. I repeated the check with the shipped binary (77294ff7): the image reports the Rattle engine and its manifest, resolves a relative link (`../x/./y?q=1`) correctly, and lists all 14 MCP tools. A last rebuild at commit 1ed4fe39d passed the same checks plus page actions on a page whose CSP blocks `eval`, and `docker stop` took 0.1 s. Building behind a TLS-inspecting proxy needs its CA passed as a build secret (see the Dockerfile).
+- **The Docker image** builds and runs. In the container, against a local page, I checked health, auth, scraping with the Rattle engine and its manifest, JavaScript rendering with a screenshot, and MCP over HTTP. I repeated the check with the shipped binary (77294ff7): the image reports the Rattle engine and its manifest, resolves a relative link (`../x/./y?q=1`) correctly, and lists all 14 MCP tools. A rebuild at commit 1ed4fe39d passed the same checks plus page actions on a page whose CSP blocks `eval`, and `docker stop` took 0.1 s. A last rebuild at f085690a3 passed: health and auth, the Rattle engine with its manifest, product data and link resolution on a local page, a Word document, OAuth metadata, 17 MCP tools with credits reported per call, and a crawl job read back after `docker restart` from a mounted volume. Building behind a TLS-inspecting proxy needs its CA passed as a build secret (see the Dockerfile).
 
 ## Domain recommendation
 
 **Recommendation: buy it, if you will spend the next few weeks turning this into something people can use.** If you won't, skip it: the domain alone does nothing. Confidence: moderate.
 
 - **The money is not the issue.** A .com costs about $10–15 a year. The question is whether there is a business to put on it.
+- **What the side-by-side test adds** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)):
+  - Extraction is good enough to sell: level with Firecrawl on the same HTML and ahead of Webclaw.
+  - Fetching is unproven, and it is where the other two tools failed most often (Firecrawl 2 of 28 pages, Webclaw 6 of 28). Rattlecrawl's fetcher has not been run against one real site. Until it has, there is no evidence that rattlecrawl beats either tool on what users notice.
 - **What changed overnight:**
   - **The technical risk is retired.** Rattle proved a real 2,150-line HTML converter memory-safe and total, with no change to its output or speed. That took about 70 minutes of work once a compiler existed, and 11 minutes per clean proof. "An HTML extractor proved never to crash or hang on any input" is now a true statement about this repository, with the limits listed at the top.
   - What remains is product and market risk, not proof risk.
@@ -168,6 +186,6 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
   - The claim buyers can understand, *proved never to crash or hang on untrusted HTML*, is now true. It suits AI-agent builders and security-conscious teams who feed scraped pages to models, and it takes real work to copy: a Rust competitor would need to verify its parser with a tool such as Kani or Verus.
 - **Name risk** (low confidence): "Rattle" is Anthropic's product name. A product named after it could be read as affiliated, or draw a trademark complaint. Check before you spend on branding.
 - **If you go ahead, in order:**
-  1. Run the scraper against real sites from a normal machine, and test the ChatGPT connector.
+  1. Run the scraper against real sites from a normal machine (or allow this environment to reach them), rerun the side-by-side sets through rattlecrawl's own fetcher, and test the ChatGPT connector.
   2. Check the name and trademark question.
   3. Buy the domain and decide on hosting. Write the claim exactly: the converter is proved never to crash or hang, excluding running out of memory; output is tested against the TypeScript extractor, not proved.
