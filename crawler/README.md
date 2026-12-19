@@ -35,6 +35,13 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 | `RATTLECRAWL_PROXY` | Outbound proxy for fetches and the browser |
 | `RATTLECRAWL_REDDIT_URL` | Base URL for Reddit's JSON endpoint (for tests) |
 
+## Proxies
+
+Many sites refuse requests from data-centre addresses: DataDome, Cloudflare challenges, YouTube's rate limit, and Best Buy, which leaves the connection hanging. A residential proxy is the usual fix. Set it as one URL with the account's credentials, for example `RATTLECRAWL_PROXY=http://USER:PASSWORD@proxy.example.net:8000`. Percent-encode any `@` or `:` in the password.
+
+- **Plain fetches and the browser both use it, with the credentials.** `src/test/proxy.test.ts` checks this against a local proxy that requires a password. The proxy also sets the country for `location.country`.
+- **Use a proxy that tunnels HTTPS** (HTTP `CONNECT`). That is what residential and ISP proxies do. Some "unblocker" or "unlocker" products instead decrypt the traffic and re-sign it with their own certificate. Plain fetches can be pointed at that certificate with `NODE_EXTRA_CA_CERTS`, but the browser cannot. Rattlecrawl never turns off certificate checks, so with such a product the browser path fails.
+
 ## The proved extractor
 
 `opt/rattlecrawl_extract` is the extractor in [`../extract`](../extract), compiled and proved by Rattle. It is the default engine; the Docker image uses it too.
