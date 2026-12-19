@@ -156,7 +156,8 @@ setInterval(flushUsage, 5000).unref();
 process.on("exit", flushUsage);
 
 export function charge(name: string | undefined, credits: number, request = false): void {
-  if (!name || (credits <= 0 && !request)) return;
+  // A negative amount is a refund; only zero with no request is a no-op.
+  if (!name || (credits === 0 && !request)) return;
   const e = entry(name);
   e.credits += credits;
   if (request) e.requests++;

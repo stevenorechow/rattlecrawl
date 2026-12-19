@@ -79,8 +79,14 @@ export interface ScrapeMetadata {
   unblockedBy?: "browser";
   cacheState?: "hit" | "miss";
   cachedAt?: string;
-  /** Set when the content came from the site's own data endpoint rather than its HTML. */
+  /** Set when the content came from the site's own data endpoint rather than its HTML; the extractor did not run. */
   source?: "reddit-json";
+  /**
+   * Sections appended to the Markdown by TypeScript after the extractor ran
+   * (from JSON-LD or the site's player data). They are outside the proof that
+   * covers the extractor.
+   */
+  appended?: ("product" | "video" | "transcript")[];
 }
 
 export interface ScrapeDocument {
@@ -374,6 +380,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
       fallbackReason,
       ...(blocked ? { blocked } : {}),
       ...(unblockedBy ? { unblockedBy } : {}),
+      ...(product || video ? { appended: [...(product ? ["product" as const] : []), ...(video ? ["video" as const] : []), ...(video?.transcript ? ["transcript" as const] : [])] } : {}),
     },
   };
   if (status >= 400) doc.metadata.error = `HTTP ${status}`;
