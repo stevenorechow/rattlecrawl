@@ -315,7 +315,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
         warnings.push(`browser render failed: ${(e as Error).message}`);
       }
     }
-    const titled = mainOnly && !opts.includeTags?.length ? restoreTitle(html, ex.markdown) : null;
+    const titled = mainOnly && !opts.includeTags?.length && !opts.excludeTags?.length ? restoreTitle(html, ex.markdown) : null;
     if (titled) addedTitle = true;
     const en = enrichPage(html, finalUrl, titled ?? ex.markdown);
     markdown = en.markdown;

@@ -12,9 +12,9 @@ export interface Brand {
   favicon?: string;
   ogImage?: string;
   themeColor?: string;
-  // The colour of the site's buttons and calls to action, or of a CSS
-  // variable named primary, brand or accent; else the theme colour; else the
-  // most used colour.
+  // The colour of the site's button rules, or of a CSS variable named
+  // primary, brand or accent; else the theme colour. Unset when the page
+  // gives none of these: the most used colour is often not the brand's.
   primary?: string;
   colors: { value: string; count: number }[];
   fonts: { family: string; count: number }[];
@@ -127,10 +127,9 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
     }
     for (const k of ["fill", "stroke", "stop-color", "color"] as const) if (a[k]) css.push(`${k}:${a[k]}`);
     if (t.name === "a" && a.href && SOCIAL.test(a.href) && !brand.socials.includes(a.href)) brand.socials.push(a.href);
-    if (a.style) {
-      css.push(a.style);
-      if (/(^|[^a-z])(btn|button|cta)([^a-z]|$)|primary/i.test(`${t.name} ${a.class ?? ""}`)) css.push(`.btn{${a.style}}`);
-    }
+    // Inline styles count towards the colour list but not the primary
+    // colour: on product pages they often paint illustrations of other UIs.
+    if (a.style) css.push(a.style);
   }
   for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)) css.push(m[1]);
   if (fetchCss) {
@@ -154,7 +153,7 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
   brand.colors = [...colors].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([value, count]) => ({ value, count }));
   const cands = [...primaryCandidates(all)].sort((a, b) => b[1] - a[1]);
   const theme = brand.themeColor ? normColor(brand.themeColor) : null;
-  brand.primary = cands[0]?.[0] ?? (theme && !isNeutral(theme) ? theme : undefined) ?? brand.colors[0]?.value;
+  brand.primary = cands[0]?.[0] ?? (theme && !isNeutral(theme) ? theme : undefined);
   brand.fonts = [...fonts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([family, count]) => ({ family, count }));
   brand.logo ??= imgLogo ?? touchIcon ?? brand.favicon;
   return brand;

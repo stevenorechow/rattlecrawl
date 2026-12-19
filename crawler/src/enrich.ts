@@ -247,7 +247,8 @@ export function enrichPage(html: string, url: string, markdown: string): Enriche
 // the chosen container (a question's title above its body, a headline above
 // the article). If the Markdown does not open with a top-level heading and
 // does not contain the first <h1>'s text near its start, return it with that
-// heading added at the top.
+// heading added at the top. The heading must also appear in the <title> or
+// og:title.
 export function restoreTitle(html: string, markdown: string): string | null {
   if (/^\s*# \S/.test(markdown)) return null;
   const clean = (t: string) => decodeEntities(t.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
@@ -255,10 +256,16 @@ export function restoreTitle(html: string, markdown: string): string | null {
   const page = html.slice(0, 4 * 1024 * 1024).replace(/<!--[\s\S]*?-->|<(script|style|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, " ");
   const heads = [...page.matchAll(/<h1\b[^>]*>([\s\S]{0,4000}?)<\/h1\s*>/gi)].slice(0, 20).map((m) => clean(m[1])).filter((t) => t.length >= 3 && t.length <= 300);
   if (!heads.length) return null;
-  // Prefer the <h1> that the <title> repeats: pages also put <h1> in dialogs
-  // and banners.
-  const pageTitle = clean(/<title\b[^>]*>([\s\S]{0,2000}?)<\/title\s*>/i.exec(page)?.[1] ?? "").toLowerCase();
-  const title = heads.find((t) => pageTitle.includes(t.toLowerCase())) ?? heads[0];
+  // Only an <h1> that the <title> or og:title repeats: pages also put <h1>
+  // in dialogs, banners and logos. Curly and straight quotes count as equal.
+  const norm = (t: string) => t.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
+  const og = /<meta\b[^>]*\bproperty\s*=\s*["']og:title["'][^>]*>/i.exec(page)?.[0];
+  const titles = [
+    clean(/<title\b[^>]*>([\s\S]{0,2000}?)<\/title\s*>/i.exec(page)?.[1] ?? ""),
+    decodeEntities(/\bcontent\s*=\s*"([^"]*)"/i.exec(og ?? "")?.[1] ?? /\bcontent\s*=\s*'([^']*)'/i.exec(og ?? "")?.[1] ?? ""),
+  ].map(norm).filter(Boolean);
+  const title = heads.find((t) => titles.some((x) => x.includes(norm(t))));
+  if (!title) return null;
   const flat = markdown.replace(/[*_`\[\]]/g, "").replace(/\s+/g, " ");
   if (flat.slice(0, 3000).includes(title)) return null;
   return `# ${title}\n\n${markdown}`;

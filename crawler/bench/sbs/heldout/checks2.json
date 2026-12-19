@@ -1,0 +1,202 @@
+{
+ "bbprod": {
+  "must": [
+   "AirPods Pro 2, Wireless Active Noise Cancelling Earbuds",
+   "Model: MTJV3LL/A/MTJV3AM/A",
+   "SKU: 12734208",
+   "32,784 reviews",
+   "97% would recommend to a friend",
+   "without a doubt, the best wireless earbuds"
+  ],
+  "noise": [
+   "Do Not Sell/Share My Personal Information",
+   "Get the latest deals and more.",
+   "Price Match Guarantee",
+   "Shokz - OpenDots 2 Open-Ear Clip On"
+  ],
+  "notes": "Best Buy product page; /site/...p?skuId=6447382 redirected to /product/.../JJGCQ88C8X now showing a Marketplace listing (SKU 12734208, $289.99 sold by a third-party seller). Price shown only as '$289.99' (too short for a must). Page includes 5 long customer reviews, AI summaries, sponsored products and an AirPods comparison table."
+ },
+ "costcoprod": {
+  "must": [
+   "KitchenAid 6 Quart Bowl-Lift Stand Mixer",
+   "Item 3303477",
+   "Model KSM60SDCXCU",
+   "11 Distinct Speeds for Power and Control",
+   "390 Reviews",
+   "This item was USED!"
+  ],
+  "noise": [
+   "Locations Coming Soon",
+   "Hours and Holiday Closures",
+   "Your Privacy Choices",
+   "Get Email Offers"
+  ],
+  "notes": "Costco product page (replacement: the old-style .product.100510293.html URL now redirects to costco.com/p/-/404; Costco now uses /p/-/slug/id URLs). Price is NOT in the raw HTML (loaded by JS; only a '$100 OFF' promo shows). Reviews (4.4, 390) are server-rendered."
+ },
+ "news": {
+  "must": [
+   "A new mining road may push the region past the brink",
+   "ANNIKA HAMMERSCHLAG",
+   "Updated 9:02 AM EST, December 11, 2025",
+   "Yet he supports building the road.",
+   "according to the Alaska Department of Fish and Game",
+   "would deliver the final blow to a landscape"
+  ],
+  "noise": [
+   "Our flagship newsletter breaks down the biggest headlines",
+   "Limit Use and Disclosure of Sensitive Personal Information",
+   "Spy agency GCHQ releases brain-teasing festive puzzles",
+   "AP News Code of Conduct"
+  ],
+  "notes": "AP News long-form article on the Ambler Access Road; raw HTML has a huge mega-menu (~1500 lines) before the article, an embedded video player with many settings strings, and repeated photo captions."
+ },
+ "blog": {
+  "must": [
+   "a definition of this new architectural term",
+   "Characteristics of a Microservice Architecture",
+   "Smart endpoints and dumb pipes",
+   "25 March 2014",
+   "A poor team will always create a poor system",
+   "decisions based on the imperfect information"
+  ],
+  "noise": [
+   "Board Games",
+   "Content Index",
+   "Mastodon"
+  ],
+  "notes": "martinfowler.com long-form article (Lewis & Fowler, Microservices); clean HTML, hard-wrapped paragraphs, many sidebars and footnotes; nav and footer are small."
+ },
+ "mdn": {
+  "must": [
+   "Array.prototype.flatMap()",
+   "applying a given callback function to each element",
+   "A function to execute for each element in the array.",
+   "Using the third argument of callbackFn",
+   "Calling flatMap() on non-array objects",
+   "Array-like objects returned from the callback"
+  ],
+  "noise": [
+   "Your blueprint for a better internet.",
+   "Community Participation Guidelines",
+   "Learn frontend, backend, and AI from our course partner",
+   "Website Privacy Notice"
+  ],
+  "notes": "MDN reference page for Array.prototype.flatMap(); interactive demo duplicated in raw HTML, browser-compat table and a long left sidebar of Array methods."
+ },
+ "so": {
+  "must": [
+   "How do I undo the most recent local commits in Git?",
+   "I accidentally committed the wrong files to Git",
+   "Undo a commit & redo",
+   "It will undo your last commit",
+   "Commit the changes, reusing the old commit message.",
+   "Use SourceTree (graphical tool for Git)"
+  ],
+  "noise": [
+   "Harnessing the cache to make your favorite AI faster",
+   "Data is a civil liberties issue",
+   "A list of all 184 Stack Overflow communities",
+   "Policy: Generative AI (e.g., ChatGPT) is banned"
+  ],
+  "notes": "Stack Overflow question 927358 (105 answers, page 1 of 4 shown, ~30 answers plus many comments); very long page. Top-voted answer (30185 votes, bounty) starts with a code block; its first prose sentence contains an inline link, so the must uses its second sentence."
+ },
+ "shopify": {
+  "must": [
+   "Men's Wool Runner NZ",
+   "fits true-to-size for most customers",
+   "Just remove the insoles and hand wash them separately",
+   "Our proprietary sugarcane-based SweetFoam",
+   "Superfine fibers have a luxurious feel",
+   "Our wool meets high standards of animal welfare"
+  ],
+  "noise": [
+   "Allbirds Responsible Disclosure Program",
+   "Subscribe to our emails",
+   "Our standard return policy is 15 days.",
+   "Spend $100 more to earn free shipping!"
+  ],
+  "notes": "Allbirds (Shopify) product page (replacement: /products/mens-tree-runners redirected to /collections/mens). Price is only '$110' (too short for a must). Raw HTML embeds full hidden refund and privacy-policy modals (long legal text) and a 'You May Also Like' carousel; review content is JS-loaded (only the heading is present)."
+ },
+ "docsrs": {
+  "must": [
+   "Crate anyhow",
+   "easy idiomatic error handling in Rust applications",
+   "Return early with an error if a condition is not satisfied.",
+   "Downcasting is supported and can be by value",
+   "A global allocator is required.",
+   "The Error type, a wrapper around a dynamic error type."
+  ],
+  "noise": [
+   "Standard Library API Reference",
+   "Clippy Documentation",
+   "Shorthand URLs",
+   "Build queue"
+  ],
+  "notes": "docs.rs rustdoc crate root for anyhow 1.0.105; small page, mostly main content plus docs.rs top menu."
+ },
+ "wikiother": {
+  "must": [
+   "better known as Marie Curie",
+   "the first person to win a Nobel Prize twice",
+   "Discovering polonium and radium (with Pierre)",
+   "Nobel Prize in Chemistry (1911)",
+   "Even her cookbooks are highly radioactive.",
+   "the 72 men already celebrated on the Eiffel Tower"
+  ],
+  "noise": [
+   "Cookie statement",
+   "Random article",
+   "Community portal",
+   "This page was last edited on 16 December 2026"
+  ],
+  "notes": "English Wikipedia article on Marie Curie; long, with infobox, 199-language list, footnote markers, large references and navboxes."
+ },
+ "recipe2": {
+  "must": [
+   "this easy banana loaf recipe is a quick bake",
+   "140g self-raising flour",
+   "2 very ripe bananas",
+   "Fold in the remaining flour, 1 tsp baking powder",
+   "Prep: 15 mins",
+   "Drizzle the icing across the top of the cake"
+  ],
+  "noise": [
+   "Complaints escalation",
+   "Get 3 months of Good Food All Access",
+   "Best stand mixers",
+   "Sticky toffee banana bread"
+  ],
+  "notes": "BBC Good Food banana bread recipe (added because allrecipes is blocked by Firecrawl policy); /us/recipes URL redirected to UK /recipes page. Rating text is concatenated ('4.5 out of 5.2364 ratings'). Includes comments, alternatives carousel and huge nav."
+ },
+ "etsy": {
+  "must": [
+   "Handmade Pottery Mug Cermaic Tea or coffee cup",
+   "hand stamped design, blue and brown",
+   "Sorry, this item is sold out",
+   "PerpetualLight",
+   "1,043 reviews"
+  ],
+  "noise": [
+   "Analog Holiday Activities",
+   "Regions Etsy does business in:",
+   "Funny Raccoon Mug, Sometimes I Just Be Fartin Coffee Cup",
+   "Results include ads"
+  ],
+  "notes": "Etsy listing, not blocked, but the item is sold out: main content is only title, shop and review count; the page is dominated by 'similar items' ads and other sellers' mugs. Item description is not in the raw HTML; only 5 musts possible."
+ },
+ "arxivpdf": {
+  "must": [
+   "Attention Is All You Need",
+   "a new simple network architecture, the Transformer",
+   "Our model achieves 28.4 BLEU on the WMT 2014",
+   "Scaled Dot-Product Attention",
+   "We are excited about the future of attention-based models",
+   "Making generation less sequential"
+  ],
+  "noise": [
+   "Provided proper attribution is provided",
+   "arXiv:1706.03762v7"
+  ],
+  "notes": "PDF (Attention Is All You Need). Checklist written from pdftotext of the original PDF (file.pdf), NOT from raw.html: Firecrawl's rawHtml for this URL is its own PDF-to-HTML conversion, not source HTML. Noise = permission header and arXiv margin stamp."
+ }
+}

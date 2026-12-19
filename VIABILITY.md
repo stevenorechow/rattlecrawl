@@ -5,7 +5,7 @@ Status: **morning report**. Last update: 2026-12-19 16:30 UTC. Everything below 
 ## Bottom line
 
 - **The product works offline; it has never fetched a real website.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
-- **Side by side with Firecrawl and Webclaw** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)): on the same HTML, rattlecrawl's extraction is level with Firecrawl's (66 of 71 checked facts against 67 on a held-out set, 64 before one fix) and ahead of Webclaw's. Fetching decided more of the comparison than extraction: Firecrawl fetched 26 of 28 pages and Webclaw 22, while rattlecrawl fetched none, because this environment blocks public websites. **It does not beat both.** Firecrawl's brand colours are also better.
+- **Side by side with Firecrawl and Webclaw** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)): on the same HTML, rattlecrawl's extraction is slightly behind Firecrawl's (64 of 71 checked facts on a held-out set against 67; 66 after one fix found on that set) and level with Webclaw's on the pages Webclaw fetched. Fetching decided more of the comparison than extraction: Firecrawl fetched 26 of 28 pages and Webclaw 22, while rattlecrawl fetched none, because this environment blocks public websites. **It does not beat both.** Firecrawl's brand colours are also better.
 - **The Rattle extractor is proved, and it works.**
   - **It is proved never to crash or hang on any input.** Every function of the HTML-to-Markdown converter (66 functions, 2,150 lines) is `#[total]`: it cannot panic, overflow, index out of bounds or loop forever, on any input, and none has a precondition.
   - **Memory safety is proved for the whole binary:** no out-of-bounds access, use after free or other undefined behaviour, on any input. No axioms are involved, because there is no foreign code.
@@ -30,7 +30,7 @@ Status: **morning report**. Last update: 2026-12-19 16:30 UTC. Everything below 
 | Component | Written | Builds | Tested |
 |---|---|---|---|
 | Side-by-side runner and checklist (`crawler/src/bench/sbs.ts`, `crawler/bench/sbs/checks.py`) | yes | yes | yes: 28 real pages fetched by Firecrawl and Webclaw, see SIDE_BY_SIDE.md |
-| Product data (JSON-LD, gallery images), YouTube video data and captions, the page's `<h1>` when main-content extraction drops it | yes | yes | yes, on real pages' HTML; caption download against a mock |
+| Product data (JSON-LD, gallery images), YouTube video data and caption tracks, the page's `<h1>` when main-content extraction drops it | yes | yes | yes, on real pages' HTML; caption parsing unit-tested; caption download never exercised |
 | Reddit threads with comments, through Reddit's JSON endpoint | yes | yes | against a mock |
 | Office documents (Word, Excel, PowerPoint) | yes | yes | yes (generated files; also in the Docker image) |
 | Bot-check detection, retry in a browser, outbound proxy | yes | yes | against local block pages only |
@@ -45,7 +45,7 @@ Status: **morning report**. Last update: 2026-12-19 16:30 UTC. Everything below 
 | Map: sitemaps, sitemap indexes, gzip, page links, search filter | yes | yes | yes (localhost; gzip and indexes untested) |
 | Batch scrape, crawl jobs with status and cancel | yes | yes | yes (localhost): crawl jobs, and a batch of four URLs including a 404 |
 | Change tracking, with a line diff | yes | yes | yes (localhost): "new", then "same", then "changed" with a diff after an edit |
-| Brand extraction: name, logo, primary colour, colours, fonts, socials | yes | yes | yes: Stripe's real HTML (name and logo right; primary colour wrong offline) and local pages |
+| Brand extraction: name, logo, primary colour, colours, fonts, socials | yes | yes | yes: Stripe's real HTML (name and logo right; no primary colour found offline) and local pages |
 | Search: Brave, SearXNG, DuckDuckGo HTML | yes | yes | DuckDuckGo result parsing only; no live provider call |
 | LLM extract, summary, research (Claude API, `claude-opus-5-5`) | yes | yes | against a local mock of the API only: there is no API key in this environment |
 | REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, batch, map, crawl, brand and auth tested |
@@ -134,8 +134,8 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 | Summaries | yes | yes | written, tested against a mock |
 | Deep research | yes | yes | written, tested against a mock |
 | Change tracking | yes | no | tested on localhost |
-| Brand extraction | yes, best of the three on Stripe | yes, but no colours or logo on Stripe | name and logo right on Stripe's HTML; primary colour wrong offline |
-| Product data, YouTube captions, Reddit threads | yes, except Reddit (refused) | yes | product data on real pages; captions and Reddit against mocks |
+| Brand extraction | yes, best of the three on Stripe | yes, but no colours or logo on Stripe | name and logo right on Stripe's HTML; no primary colour offline |
+| Product data, YouTube captions, Reddit threads | yes, except Reddit (refused) | yes | product data on real pages; Reddit against a mock; caption download never exercised |
 | PDF documents | yes | partial | yes, tested (text through pdf.js; no OCR, tables or layout) |
 | Office documents (Word, Excel, PowerPoint) | yes | partial | yes, tested (not legacy .doc, .xls, .ppt) |
 | Anti-bot handling, residential proxies, CAPTCHA | yes | partial | **partial**: detects bot checks and retries in a browser, through your own proxy if set; no CAPTCHA solving, untested on real sites |
@@ -172,7 +172,7 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 
 - **The money is not the issue.** A .com costs about $10–15 a year. The question is whether there is a business to put on it.
 - **What the side-by-side test adds** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)):
-  - Extraction is good enough to sell: level with Firecrawl on the same HTML and ahead of Webclaw.
+  - Extraction is competitive, not better: a few facts behind Firecrawl on the same HTML and level with Webclaw.
   - Fetching is unproven, and it is where the other two tools failed most often (Firecrawl 2 of 28 pages, Webclaw 6 of 28). Rattlecrawl's fetcher has not been run against one real site. Until it has, there is no evidence that rattlecrawl beats either tool on what users notice.
 - **What changed overnight:**
   - **The technical risk is retired.** Rattle proved a real 2,150-line HTML converter memory-safe and total, with no change to its output or speed. That took about 70 minutes of work once a compiler existed, and 11 minutes per clean proof. "An HTML extractor proved never to crash or hang on any input" is now a true statement about this repository, with the limits listed at the top.

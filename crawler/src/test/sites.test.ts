@@ -101,6 +101,8 @@ test("the primary colour is the buttons' colour, not the most used one", async (
   assert.equal(vars.primary, "#0a7cff");
   const none = await extractBrand(`<meta name="theme-color" content="#2b6cb0"><p>plain</p>`, "https://acme.example/", false);
   assert.equal(none.primary, "#2b6cb0");
+  const guess = await extractBrand(`<div class="checkout-button" style="background: rgb(255, 224, 209)">Pay</div>`, "https://acme.example/", false);
+  assert.equal(guess.primary, undefined);
 });
 
 const thread = [
@@ -157,13 +159,15 @@ test("scrape of a Reddit thread uses the JSON endpoint", async () => {
 
 test("the page's <h1> is restored when main-content extraction left it out", async () => {
   const { restoreTitle } = await import("../enrich.js");
-  const html = `<h1 class="q"><a href="/q/1">How do I undo a commit?</a></h1><div id="body"><p>Body</p></div>`;
+  const html = `<title>How do I undo a commit? - Q&amp;A</title><h1 class="q"><a href="/q/1">How do I undo a commit?</a></h1><div id="body"><p>Body</p></div>`;
   assert.equal(restoreTitle(html, "Body\n"), "# How do I undo a commit?\n\nBody\n");
   assert.equal(restoreTitle(html, "# Other\n\nBody\n"), null);
   assert.equal(restoreTitle(html, "Body\n\n# An answer's heading\n"), "# How do I undo a commit?\n\nBody\n\n# An answer's heading\n");
   assert.equal(restoreTitle(html, "Intro: **How do I undo a commit?**\n"), null);
   assert.equal(restoreTitle("<p>no heading</p>", "x"), null);
+  assert.equal(restoreTitle("<title>Acme</title><h1>Welcome</h1>", "Body"), null);
+  assert.equal(restoreTitle(`<title>SEO title</title><meta property="og:title" content="It's here"><h1>It’s here</h1>`, "Body"), "# It’s here\n\nBody");
   assert.equal(restoreTitle(`<script>root.innerHTML = "<h1>Built by script</h1>"</script><!-- <h1>Old</h1> -->`, ""), null);
-  const modal = `<title>How do I undo a commit? - Q&amp;A</title><h1 class="modal">Join the site</h1>${html}`;
+  const modal = `<h1 class="modal">Join the site</h1>${html}`;
   assert.equal(restoreTitle(modal, "Body\n"), "# How do I undo a commit?\n\nBody\n");
 });

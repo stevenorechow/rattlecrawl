@@ -1,0 +1,69 @@
+{
+ "note": "Musts whose only occurrences in raw.html cross an inline HTML tag boundary; markdown output may insert link/emphasis/code syntax inside them. Match against markdown after stripping inline markdown syntax and collapsing whitespace. Generated after checks2.json was frozen; checks2.json was not changed.",
+ "flagged": {
+  "bbprod": [
+   {
+    "must": "97% would recommend to a friend",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   }
+  ],
+  "news": [
+   {
+    "must": "according to the Alaska Department of Fish and Game",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   }
+  ],
+  "so": [
+   {
+    "must": "I accidentally committed the wrong files to Git",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   },
+   {
+    "must": "Use SourceTree (graphical tool for Git)",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   }
+  ],
+  "docsrs": [
+   {
+    "must": "The Error type, a wrapper around a dynamic error type.",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   }
+  ],
+  "wikiother": [
+   {
+    "must": "better known as Marie Curie",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   },
+   {
+    "must": "the first person to win a Nobel Prize twice",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   },
+   {
+    "must": "Discovering polonium and radium (with Pierre)",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   },
+   {
+    "must": "Nobel Prize in Chemistry (1911)",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   },
+   {
+    "must": "the 72 men already celebrated on the Eiffel Tower",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   }
+  ],
+  "recipe2": [
+   {
+    "must": "140g self-raising flour",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   },
+   {
+    "must": "2 very ripe bananas",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   },
+   {
+    "must": "Prep: 15 mins",
+    "issue": "every occurrence crosses an inline tag boundary (link/bold/code/span); markdown may inject syntax mid-string"
+   }
+  ]
+ }
+}
