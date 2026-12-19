@@ -1,11 +1,14 @@
 # Rattlecrawl: viability report
 
-Status: **draft, updated during the overnight run**. Last update: 2026-12-19 07:40 UTC. Sections marked *pending* are waiting on the Rattle compiler, which is still bootstrapping.
+Status: **morning report**. Last update: 2026-12-19 11:30 UTC. The Rattle compiler is still bootstrapping, so the proof result is *pending*; everything else below is measured.
 
 ## Bottom line (provisional)
 
 - **The product works without Rattle.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
-- **Rattle is the unproven part.** The Rattle port of the extractor (`extract/`) is written but has not been compiled, because building the compiler from source takes hours. Whether it compiles, passes the prover, and matches the TypeScript output byte for byte is *pending*.
+- **The Rattle extractor works, but is not proved yet.**
+  - The port (`extract/`) compiles with the bootstrap compiler. Its binary gives byte-identical output to the TypeScript extractor on 2,056 inputs: the 10 real pages, 18 hostile cases and 2,000 random documents, each in both modes. It never crashed.
+  - The compiler caught one real bug in the port: a function that named another function's variables.
+  - The proof has not run. It needs the final compiler, and then proofs of Rattle's standard library. On this 4-core machine that is at least 10 more hours (moderate confidence). So "formally verified" cannot be claimed this morning.
 - **The selling point is weaker than it sounds**, even if every proof goes through:
   - Rattle's Rust dialect proves memory safety. Webclaw is written in safe Rust, which already rules out memory corruption, so "memory-safe" does not separate us from Webclaw.
   - The claim that would separate us is "proved never to crash or hang on any input". That needs plain-Rattle `#[total]` proofs, which are more work and not attempted yet.
@@ -31,8 +34,8 @@ Status: **draft, updated during the overnight run**. Last update: 2026-12-19 07:
 | REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, map, crawl and auth tested |
 | MCP over Streamable HTTP (`/mcp`, or `/mcp/<key>` for ChatGPT) | yes | yes | yes: tools listed and called with the official MCP client |
 | MCP over stdio (`rattlecrawl mcp`) | yes | yes | yes: tools listed and called |
-| Rattle extractor (`extract/markdown/src/lib.rt`, about 1,950 lines, Rust dialect) | yes | *pending* | *pending* |
-| Differential harness, Rattle vs TypeScript (`crawler/src/bench/diff.ts`) | yes | yes | yes, but against a stand-in binary until Rattle builds |
+| Rattle extractor (`extract/markdown/src/lib.rt`, about 1,950 lines, Rust dialect) | yes | builds unproved (stage-1 compiler); **not proved** | yes: byte-identical to TypeScript on 2,056 inputs, no crashes |
+| Differential harness, Rattle vs TypeScript (`crawler/src/bench/diff.ts`) | yes | yes | yes, against the real Rattle binary |
 
 22 automated tests pass (`cd crawler && npm test`).
 
@@ -53,13 +56,18 @@ Our output is compared with Firecrawl's `onlyMainContent` Markdown for the same 
 | react-learn | 283 | 16.0 | 0.966 | 6.5 |
 | wikipedia | 175 | 46.3 | 0.979 | 7.0 |
 
-- **Speed:** the TypeScript extractor runs at about 39 MB/s, warm and in process. Rattle speed is *pending*.
+- **Speed:** the TypeScript extractor runs at 31–39 MB/s across two runs, warm and in process.
+- **Rattle speed (current build):** 2–10× slower per page than TypeScript, for example 67 ms against 15 ms on MDN. This is not a fair comparison yet:
+  - Each Rattle call starts a new process, while TypeScript runs warm in process.
+  - The binary used the bootstrap compiler's baseline code generator, which does not optimise.
+  - The product's build (`o3 = True`) needs the final compiler.
 - **Webclaw** was not compared quantitatively: its batch output was too large to return through its MCP tool, and it is not on crates.io.
 - **Webclaw spot check (arxiv):** Webclaw's Markdown kept arXiv's boilerplate, such as the "Bibliographic Tools", "Demos" and arXivLabs toggles and the BibSonomy and Reddit buttons. Ours and Firecrawl's drop it. That is one page and a qualitative judgement, not a measurement.
 
 ## The Rattle part
 
 - **What the port is:** a function-by-function translation of the TypeScript extractor into Rattle's Rust dialect, at `extract/markdown/src/lib.rt`. A CLI, `extract/cli/src/main.rt`, reads HTML on stdin and writes Markdown on stdout. The product calls it as a subprocess when `RATTLECRAWL_EXTRACTOR` is set, and falls back to TypeScript if it fails. Every response's `metadata.engine` says which engine ran.
+- **How it was built tonight:** with the stage-1 bootstrap compiler, which has no prover, against stage 2's library interfaces. That build is unproved and its code is unoptimised. Rattle's README says such builds carry no guarantees.
 - **What a successful `bazel build` would prove:**
   - The Rust dialect's guarantee: no undefined behaviour and no memory-safety violation.
   - An index out of range, overflow or failed `unwrap` still aborts the process. The service then falls back to TypeScript for that page.
@@ -68,7 +76,9 @@ Our output is compared with Firecrawl's `onlyMainContent` Markdown for the same 
 - **Compiler bootstrap cost:** this is a viability finding in its own right.
   - The README says four to six hours on 12 cores with 32 GiB of memory.
   - This container has 4 cores and 15 GiB, plus 24 GiB of swap that I added.
-  - Started at 06:57 UTC. Stage 0 (AnTT, built by Cargo) took about 18 minutes. Stage 1 was still running at 07:35. Per-stage times are *pending*.
+  - Started at 06:57 UTC. Stage 0 (AnTT, built by Cargo) took 13 minutes, and stage 1 took 4 hours 5 minutes (07:10 to 11:15). Stage 2 began at 11:15; stages 3 to 5 follow it.
+  - After the compiler, a first proof also has to prove the logic and the standard library. The README estimates 90 minutes on 12 cores for that, and this repository has no release with those results precomputed.
+  - Anyone who builds on Rattlecrawl inherits this cost, unless a prebuilt compiler and proof results are downloaded.
 - **Platform limits:** Rattle supports only x86-64 Linux. It has no package manager, and its standard library is incomplete: no networking, TLS or HTML parsing. This is why only the extractor is in Rattle and everything else is TypeScript.
 
 ## Feature parity with Firecrawl and Webclaw
@@ -95,7 +105,7 @@ Our output is compared with Firecrawl's `onlyMainContent` Markdown for the same 
 | Hosted service, accounts, billing, dashboard | yes | yes | **no** |
 | MCP for Claude | yes | yes | yes, tested over stdio and HTTP |
 | MCP for ChatGPT | yes | yes | yes, via `/mcp/<key>` (see below); not tested with ChatGPT itself |
-| Formally verified extractor | no | no | *pending* |
+| Formally verified extractor | no | no | **not yet**: written and tested; the memory-safety proof has not run |
 
 ## Connecting to Claude and ChatGPT
 
@@ -117,4 +127,15 @@ Our output is compared with Firecrawl's `onlyMainContent` Markdown for the same 
 
 ## Domain recommendation
 
-*Pending until the Rattle result is in.*
+**Recommendation: don't buy it yet.** Buy it when you decide to spend the next few weeks on this. Confidence: moderate.
+
+- **The money is not the issue.** A .com costs about $10–15 a year. The question is whether there is a business to put on it.
+- **Against:**
+  - The working product is a capable self-hosted Firecrawl alternative, but Firecrawl and Webclaw win on what scraping buyers choose by: anti-bot handling, proxies, hosting and reliability.
+  - The Rattle angle is real but thin today. It is not proved yet, and the near-term proof (memory safety) is what safe Rust already gives Webclaw.
+- **For:** a defensible angle exists, a parser for untrusted HTML that is *proved never to crash or hang* (`#[total]`). No competitor can say that. It suits AI-agent builders and security-conscious teams who feed scraped pages to models. It is weeks of proof work, not a night.
+- **Name risk** (low confidence): "Rattle" is Anthropic's product name. A product named after it could be read as affiliated, or draw a trademark complaint. Check before you spend on branding.
+- **If you go ahead, in order:**
+  1. Let the bootstrap finish and run the memory-safety proof.
+  2. Prove `#[total]` on the tokenizer, the smallest piece that carries the claim.
+  3. Then buy the domain and decide on hosting.
