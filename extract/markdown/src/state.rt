@@ -1,13 +1,16 @@
 // Copyright 2026 rattlecrawl contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! The converter's state, and the first of its functions in plain Rattle.
+//! The converter: its state, the tokenizer's main loop, the tag stack and the Markdown writer. In plain Rattle,
+//! and every function is `#[total]`.
 
 #![dialect(Rattle)]
 
 use super::*;
-use super::entities::decode_entity;
-use super::scan::Attrs;
+use super::entities::{decode_entity, push_decoded};
+use super::scan::{empty_attrs, find, find_end_tag, parse_attrs, Attrs};
+use super::text::*;
+use super::url::push_resolved;
 
 #[derive(Clone, Copy, Drop)]
 pub struct Frame {
@@ -39,7 +42,8 @@ pub struct State<'a> {
     pub table_index: usize,
     pub out: Vec<u8>,
     pub pending_open: Vec<u8>,
-    pub stack: Vec<Frame>,
+    // Frames 0..depth are open. Its size is fixed, so an index below MAX_DEPTH is always in bounds.
+    pub stack: [Frame; MAX_DEPTH],
     pub depth: usize,
     pub attrs: Attrs,
     // Newlines owed before the next content: 0, 1 or 2.
@@ -245,4 +249,847 @@ pub fn on_text(s: &mut State, start: usize, end: usize) {
         }
         i += 1;
     }
+}
+
+#[total]
+pub fn empty_frame() -> Frame {
+    Frame { tag: 0, flags: 0, mark: 0, start: NONE, end: NONE, count: 0, parent: NONE }
+}
+
+#[total]
+pub fn new_state<'a>(input: &'a [u8], base: &'a [u8], mode: u8, main_only: bool) -> State<'a> {
+    State {
+        input,
+        base,
+        mode,
+        main_only,
+        mains: 0,
+        articles: 0,
+        tables: Vec::new(),
+        table_stack: Vec::new(),
+        table_index: 0,
+        out: Vec::new(),
+        pending_open: Vec::new(),
+        stack: [empty_frame(); MAX_DEPTH],
+        depth: 0,
+        attrs: empty_attrs(),
+        pending: 0,
+        at_line_start: true,
+        space_pending: false,
+        item_pending: false,
+        root_open: 0,
+        skip_open: 0,
+        pre_depth: 0,
+        pre_start: false,
+        quote_depth: 0,
+        list_depth: 0,
+        cell_depth: 0,
+        heading_open: 0,
+        bold_open: 0,
+        italic_open: 0,
+        code_open: 0,
+    }
+}
+
+/// Runs the tokenizer over the whole input. Pass 1 only counts roots and tables; pass 2 writes Markdown.
+#[total]
+pub fn walk(s: &mut State, pass: u8) {
+    let input = s.input;
+    let end = input.len();
+    let mut i = 0;
+    while i < end {
+        if input[i] != b'<' {
+            let text_start = i;
+            i += 1;
+            while i < end && input[i] != b'<' {
+                i += 1;
+            }
+            if pass == 2 {
+                on_text(s, text_start, i);
+            }
+            continue;
+        }
+        // A comment.
+        if i + 3 < end && input[i + 1] == b'!' && input[i + 2] == b'-' && input[i + 3] == b'-' {
+            let mut j = i + 4;
+            while j + 2 < end && !(input[j] == b'-' && input[j + 1] == b'-' && input[j + 2] == b'>') {
+                j += 1;
+            }
+            i = if j + 2 < end { j + 3 } else { end };
+            continue;
+        }
+        // A doctype, CDATA or processing instruction.
+        if i + 1 < end && (input[i + 1] == b'!' || input[i + 1] == b'?') {
+            let close = find(input, i, end, b'>');
+            i = if close < end { close + 1 } else { end };
+            continue;
+        }
+        // An end tag.
+        if i + 2 < end && input[i + 1] == b'/' && is_alpha(input[i + 2]) {
+            let name_start = i + 2;
+            let mut j = name_start;
+            while j < end && (is_alnum(input[j]) || input[j] == b'-') {
+                j += 1;
+            }
+            let tag = tag_of(input, name_start, j);
+            let close = find(input, j, end, b'>');
+            i = if close < end { close + 1 } else { end };
+            if pass == 2 {
+                on_end_tag(s, tag);
+            } else if tag == T_TABLE && s.table_stack.len() > 0 {
+                s.table_stack.pop();
+            }
+            continue;
+        }
+        // A start tag.
+        if i + 1 < end && is_alpha(input[i + 1]) {
+            let name_start = i + 1;
+            let mut j = name_start;
+            while j < end && (is_alnum(input[j]) || input[j] == b'-' || input[j] == b':') {
+                j += 1;
+            }
+            let name_end = j;
+            let tag = tag_of(input, name_start, name_end);
+            let close = parse_attrs(input, j, end, &mut s.attrs);
+            let self_closing = close < end && close > name_end && input[close - 1] == b'/';
+            i = if close < end { close + 1 } else { end };
+            if pass == 1 {
+                count_start_tag(s, tag);
+            } else {
+                on_start_tag(s, tag, self_closing);
+            }
+            if is_raw_text(tag) && !self_closing {
+                let end_tag = find_end_tag(input, i, end, name_start, name_end);
+                if pass == 2 && tag != T_SCRIPT && tag != T_STYLE && !is_always_skipped(tag) {
+                    on_text(s, i, end_tag);
+                }
+                i = if end_tag < end { find(input, end_tag, end, b'>') } else { end };
+                i = if i < end { i + 1 } else { end };
+                if pass == 2 {
+                    on_end_tag(s, tag);
+                }
+            }
+            continue;
+        }
+        // A "<" that starts no tag is text.
+        if pass == 2 {
+            on_text(s, i, i + 1);
+        }
+        i += 1;
+    }
+}
+
+/// Opens an inline marker such as "**", which is written only if content follows.
+#[total]
+pub fn open_marker(s: &mut State, index: usize, marker: &[u8]) {
+    if index < MAX_DEPTH {
+        s.stack[index].mark = s.pending_open.len();
+    }
+    s.pending_open.extend_from_slice(marker);
+}
+
+/// Closes an inline marker. Returns whether it was written, so that its closing has to be too.
+#[total]
+pub fn close_marker(s: &mut State, frame: &Frame) -> bool {
+    if s.pending_open.len() > frame.mark {
+        s.pending_open.truncate(frame.mark);
+        return false;
+    }
+    true
+}
+
+/// The index of the nearest frame below `top` with one of the tags, stopping at one of `stops`, or NONE.
+#[total]
+pub fn find_frame(s: &State, top: usize, tag1: u8, tag2: u8, stop1: u8, stop2: u8) -> usize {
+    let mut k = if top < MAX_DEPTH { top } else { MAX_DEPTH };
+    while k > 0 {
+        k -= 1;
+        let t = s.stack[k].tag;
+        if t == tag1 || t == tag2 {
+            return k;
+        }
+        if t == stop1 || t == stop2 {
+            return NONE;
+        }
+    }
+    NONE
+}
+
+/// Pops frames down to and including the one at `index`.
+#[total]
+pub fn pop_to(s: &mut State, index: usize) {
+    // `d` counts down in a local, as close_frame takes all of `s`. It leaves `depth` alone.
+    let mut d = s.depth;
+    while d > index {
+        d -= 1;
+        s.depth = d;
+        if d < MAX_DEPTH {
+            let frame = s.stack[d];
+            close_frame(s, &frame);
+        }
+    }
+}
+
+/// Closes what a start tag implies, as HTML's parser does for unclosed <p>, <li>, <tr> and cells.
+#[total]
+pub fn close_implied(s: &mut State, tag: u8) {
+    if closes_paragraph(tag) && s.depth > 0 && s.depth <= MAX_DEPTH && s.stack[s.depth - 1].tag == T_P {
+        pop_to(s, s.depth - 1);
+    }
+    let mut k = NONE;
+    if tag == T_A {
+        k = find_frame(s, s.depth, T_A, T_A, NO_TAG, NO_TAG);
+    } else if tag == T_LI {
+        k = find_frame(s, s.depth, T_LI, T_LI, T_UL, T_OL);
+    } else if tag == T_DT || tag == T_DD {
+        k = find_frame(s, s.depth, T_DT, T_DD, T_DL, T_DL);
+    } else if tag == T_TR {
+        k = find_frame(s, s.depth, T_TR, T_TR, T_TABLE, T_TABLE);
+    } else if tag == T_TD || tag == T_TH {
+        k = find_frame(s, s.depth, T_TD, T_TH, T_TR, T_TABLE);
+    } else if tag == T_THEAD || tag == T_TBODY || tag == T_TFOOT {
+        let row = find_frame(s, s.depth, T_TR, T_TR, T_TABLE, T_TABLE);
+        if row != NONE {
+            pop_to(s, row);
+        }
+        k = find_frame(s, s.depth, T_THEAD, T_TBODY, T_TABLE, T_TFOOT);
+    }
+    if k != NONE {
+        pop_to(s, k);
+    }
+}
+
+/// Whether the element that just started is skipped: not, for good, or only for its class or id.
+#[total]
+pub fn skip_kind(s: &State, tag: u8, root: bool) -> u8 {
+    let a = &s.attrs;
+    if is_always_skipped(tag) || a.hidden || a.aria_hidden || a.display_none {
+        return SKIP_HARD;
+    }
+    if !s.main_only || root {
+        return SKIP_NONE;
+    }
+    if tag == T_NAV || tag == T_ASIDE || tag == T_FOOTER {
+        return SKIP_HARD;
+    }
+    if tag == T_HEADER && s.root_open == 0 {
+        return SKIP_HARD;
+    }
+    if tag == T_HTML || tag == T_BODY || tag == T_MAIN {
+        return SKIP_NONE;
+    }
+    if a.class_start != NONE && is_boilerplate(s.input, a.class_start, a.class_end) {
+        return SKIP_SOFT;
+    }
+    if a.id_start != NONE && is_boilerplate(s.input, a.id_start, a.id_end) {
+        return SKIP_SOFT;
+    }
+    SKIP_NONE
+}
+
+/// A root opened: the frames that skip only for their class or id stop skipping.
+#[total]
+pub fn cancel_soft_skips(s: &mut State) {
+    let mut k = 0;
+    while k < s.depth && k < MAX_DEPTH {
+        let flags = s.stack[k].flags;
+        if (flags & F_SOFT) != 0 && (flags & F_SKIP) != 0 {
+            s.stack[k].flags = flags & !F_SKIP;
+            s.skip_open = dec(s.skip_open);
+        }
+        k += 1;
+    }
+}
+
+#[total]
+pub fn on_start_tag(s: &mut State, tag: u8, self_closing: bool) {
+    let mut data_table = false;
+    if tag == T_TABLE {
+        let k = s.table_index;
+        s.table_index = inc(s.table_index);
+        data_table = k < s.tables.len() && s.tables[k] == TABLE_HEADED;
+    }
+    if tag == T_HTML || tag == T_BODY {
+        return;
+    }
+    close_implied(s, tag);
+    if is_void(tag) {
+        if visible(s) {
+            open_void(s, tag);
+        }
+        return;
+    }
+    if self_closing && (tag == T_OTHER || tag == T_SVG || tag == T_MATH) {
+        return;
+    }
+    if s.depth >= MAX_DEPTH {
+        return;
+    }
+    let index = s.depth;
+    s.stack[index] = empty_frame();
+    s.stack[index].tag = tag;
+    s.depth = inc(s.depth);
+    let root = (s.mode == MODE_MAIN && (tag == T_MAIN || s.attrs.role_main))
+        || (s.mode == MODE_ARTICLE && tag == T_ARTICLE);
+    if root {
+        s.stack[index].flags |= F_ROOT;
+        s.root_open = inc(s.root_open);
+        cancel_soft_skips(s);
+    }
+    let skip = skip_kind(s, tag, root);
+    if skip != SKIP_NONE {
+        s.stack[index].flags |= F_SKIP;
+        if skip == SKIP_SOFT {
+            s.stack[index].flags |= F_SOFT;
+        }
+        s.skip_open = inc(s.skip_open);
+        return;
+    }
+    if !visible(s) {
+        return;
+    }
+    s.stack[index].flags |= F_EMIT;
+    if tag == T_TABLE && !data_table {
+        // A table for layout: its rows are blocks, and its cells are text.
+        s.stack[index].flags |= F_FLAT;
+        request_break(s, 2);
+        return;
+    }
+    open_frame(s, index, tag);
+}
+
+#[total]
+pub fn open_void(s: &mut State, tag: u8) {
+    if tag == T_BR {
+        if s.pre_depth > 0 {
+            emit_pre_byte(s, b'\n');
+        } else if s.cell_depth > 0 || s.heading_open > 0 {
+            s.space_pending = true;
+        } else if s.pending < 2 {
+            s.pending += 1;
+        }
+    } else if tag == T_HR {
+        if s.pre_depth > 0 || s.cell_depth > 0 {
+            return;
+        }
+        request_break(s, 2);
+        begin_line(s);
+        s.out.extend_from_slice(b"---");
+        request_break(s, 2);
+    } else if tag == T_IMG {
+        if s.pre_depth > 0 {
+            return;
+        }
+        write_image(s);
+    }
+}
+
+#[total]
+pub fn write_image(s: &mut State) {
+    let input = s.input;
+    let mut start = s.attrs.src_start;
+    let mut end = s.attrs.src_end;
+    if start == NONE || end == start || starts_with_ignoring_case(input, start, end, b"data:") {
+        start = s.attrs.data_src_start;
+        end = s.attrs.data_src_end;
+    }
+    if start == NONE || end == start || starts_with_ignoring_case(input, start, end, b"data:") {
+        return;
+    }
+    ensure_content(s);
+    s.out.extend_from_slice(b"![");
+    if s.attrs.alt_start != NONE {
+        let mut alt = Vec::new();
+        push_decoded(input, s.attrs.alt_start, s.attrs.alt_end, &mut alt);
+        let mut space = false;
+        let mut k = 0;
+        while k < alt.len() {
+            let c = alt[k];
+            if is_space(c) {
+                space = true;
+            } else if c != b'[' && c != b']' {
+                if space && s.out.len() > 0 && s.out[s.out.len() - 1] != b'[' {
+                    s.out.push(b' ');
+                }
+                space = false;
+                s.out.push(c);
+            }
+            k += 1;
+        }
+    }
+    s.out.extend_from_slice(b"](");
+    write_url(s, start, end);
+    s.out.push(b')');
+}
+
+/// Writes the URL in input[start..end), decoded and resolved against the base.
+#[total]
+pub fn write_url(s: &mut State, start: usize, end: usize) {
+    let input = s.input;
+    let end = if end < input.len() { end } else { input.len() };
+    let mut reference = Vec::new();
+    // Trim it, and decode its entities.
+    let mut i = start;
+    while i < end && is_space(input[i]) {
+        i += 1;
+    }
+    let mut j = end;
+    while j > i && is_space(input[j - 1]) {
+        j -= 1;
+    }
+    push_decoded(input, i, j, &mut reference);
+    push_resolved(s.base, &reference, &mut s.out);
+}
+
+/// Whether a link's href, input[start..end), leads anywhere worth a link.
+#[total]
+pub fn is_link_target(input: &[u8], start: usize, end: usize) -> bool {
+    let end = if end < input.len() { end } else { input.len() };
+    let mut i = start;
+    while i < end && is_space(input[i]) {
+        i += 1;
+    }
+    if i >= end {
+        return false;
+    }
+    if input[i] == b'#' {
+        return false;
+    }
+    if starts_with_ignoring_case(input, i, end, b"javascript:") {
+        return false;
+    }
+    true
+}
+
+/// Copies the language of a code block from a class such as "language-rust" or "lang-rust".
+#[total]
+pub fn write_language(s: &mut State) {
+    if s.attrs.class_start == NONE {
+        return;
+    }
+    let input = s.input;
+    let class_end = if s.attrs.class_end < input.len() { s.attrs.class_end } else { input.len() };
+    let mut i = s.attrs.class_start;
+    while i < class_end {
+        // Each pass reads at least one byte. The check at its end makes that plain to the prover.
+        let pass_start = i;
+        while i < class_end && is_space(input[i]) {
+            i += 1;
+        }
+        let word_start = i;
+        while i < class_end && !is_space(input[i]) {
+            i += 1;
+        }
+        let mut from = NONE;
+        if starts_with_ignoring_case(input, word_start, i, b"language-") {
+            from = word_start + 9;
+        } else if starts_with_ignoring_case(input, word_start, i, b"lang-") {
+            from = word_start + 5;
+        }
+        if from != NONE {
+            let mut k = from;
+            while k < i {
+                let c = input[k];
+                if is_alnum(c) || c == b'-' || c == b'_' || c == b'+' || c == b'#' {
+                    s.out.push(c);
+                }
+                k += 1;
+            }
+            return;
+        }
+        if i == pass_start {
+            i += 1;
+        }
+    }
+}
+
+#[total]
+pub fn open_frame(s: &mut State, index: usize, tag: u8) {
+    if index >= MAX_DEPTH {
+        return;
+    }
+    let in_pre = s.pre_depth > 0;
+    if tag >= T_H1 && tag <= T_H6 {
+        request_break(s, 2);
+        if s.cell_depth == 0 && s.heading_open == 0 && !in_pre {
+            s.stack[index].flags |= F_HEADING;
+            s.heading_open = inc(s.heading_open);
+            let level = (tag - T_H1 + 1) as usize;
+            let mut marker: Vec<u8> = Vec::new();
+            let mut k = 0;
+            while k < level {
+                marker.push(b'#');
+                k += 1;
+            }
+            marker.push(b' ');
+            open_marker(s, index, &marker);
+        }
+        return;
+    }
+    let n = block_break(tag);
+    if n > 0 {
+        request_break(s, n);
+        return;
+    }
+    if in_pre {
+        if tag == T_PRE {
+            s.pre_depth = inc(s.pre_depth);
+            s.stack[index].flags |= F_PRE | F_INNER_PRE;
+        }
+        return;
+    }
+    if tag == T_A {
+        let a = &s.attrs;
+        if a.href_start != NONE && is_link_target(s.input, a.href_start, a.href_end) {
+            let (start, end) = (a.href_start, a.href_end);
+            s.stack[index].flags |= F_LINK;
+            s.stack[index].start = start;
+            s.stack[index].end = end;
+            open_marker(s, index, b"[");
+        }
+    } else if tag == T_STRONG || tag == T_B {
+        if s.bold_open == 0 {
+            s.stack[index].flags |= F_MARK | F_BOLD;
+            open_marker(s, index, b"**");
+        }
+        s.stack[index].flags |= F_COUNTED;
+        s.bold_open = inc(s.bold_open);
+    } else if tag == T_EM || tag == T_I {
+        if s.italic_open == 0 {
+            s.stack[index].flags |= F_MARK | F_ITALIC;
+            open_marker(s, index, b"*");
+        }
+        s.stack[index].flags |= F_COUNTED;
+        s.italic_open = inc(s.italic_open);
+    } else if tag == T_DEL || tag == T_S || tag == T_STRIKE {
+        s.stack[index].flags |= F_MARK;
+        open_marker(s, index, b"~~");
+    } else if tag == T_CODE || tag == T_KBD || tag == T_SAMP || tag == T_TT {
+        if s.code_open == 0 {
+            s.stack[index].flags |= F_MARK;
+            open_marker(s, index, b"`");
+        }
+        s.stack[index].flags |= F_COUNTED;
+        s.code_open = inc(s.code_open);
+    } else if tag == T_PRE {
+        if s.cell_depth > 0 {
+            return;
+        }
+        request_break(s, 2);
+        ensure_content(s);
+        s.out.extend_from_slice(b"```");
+        write_language(s);
+        s.out.push(b'\n');
+        s.at_line_start = true;
+        s.pre_depth = inc(s.pre_depth);
+        s.pre_start = true;
+        s.stack[index].flags |= F_PRE;
+    } else if tag == T_BLOCKQUOTE {
+        if s.cell_depth > 0 {
+            return;
+        }
+        request_break(s, 2);
+        s.quote_depth = inc(s.quote_depth);
+        s.stack[index].flags |= F_QUOTE;
+    } else if tag == T_UL || tag == T_OL {
+        if s.cell_depth > 0 {
+            return;
+        }
+        request_break(s, if s.list_depth == 0 { 2 } else { 1 });
+        s.list_depth = inc(s.list_depth);
+        s.stack[index].flags |= F_LIST;
+        if tag == T_OL {
+            s.stack[index].flags |= F_ORDERED;
+        }
+    } else if tag == T_LI {
+        if s.cell_depth > 0 {
+            s.space_pending = true;
+            return;
+        }
+        request_break(s, 1);
+        let k = find_frame(s, index, T_UL, T_OL, NO_TAG, NO_TAG);
+        s.stack[index].flags |= F_ITEM;
+        if k < MAX_DEPTH && (s.stack[k].flags & F_ORDERED) != 0 {
+            if s.stack[k].count < u32::MAX {
+                s.stack[k].count += 1;
+            }
+            let mut marker: Vec<u8> = Vec::new();
+            push_decimal(&mut marker, s.stack[k].count);
+            marker.extend_from_slice(b". ");
+            open_marker(s, index, &marker);
+        } else {
+            open_marker(s, index, b"- ");
+        }
+        s.item_pending = true;
+    } else if tag == T_TABLE {
+        if s.cell_depth > 0 {
+            s.stack[index].flags |= F_FLAT;
+            return;
+        }
+        request_break(s, 2);
+    } else if tag == T_TR {
+        let k = find_frame(s, index, T_TABLE, T_TABLE, NO_TAG, NO_TAG);
+        if k >= MAX_DEPTH || (s.stack[k].flags & (F_FLAT | F_EMIT)) != F_EMIT || s.cell_depth > 0 {
+            request_break(s, 1);
+            return;
+        }
+        request_break(s, 1);
+        s.stack[index].flags |= F_ROW;
+        s.stack[index].parent = k;
+    } else if tag == T_TD || tag == T_TH {
+        let k = find_frame(s, index, T_TR, T_TR, T_TABLE, T_TABLE);
+        if k >= MAX_DEPTH || (s.stack[k].flags & F_ROW) == 0 || s.cell_depth > 0 {
+            s.space_pending = true;
+            return;
+        }
+        s.space_pending = false;
+        if s.stack[k].count == 0 {
+            begin_line(s);
+            s.out.push(b'|');
+        }
+        s.out.push(b' ');
+        if s.stack[k].count < u32::MAX {
+                s.stack[k].count += 1;
+            }
+        s.cell_depth = inc(s.cell_depth);
+        s.stack[index].mark = s.pending_open.len();
+        s.stack[index].flags |= F_CELL;
+        s.stack[index].parent = k;
+    }
+}
+
+#[total]
+pub fn on_end_tag(s: &mut State, tag: u8) {
+    if tag == T_HTML || tag == T_BODY {
+        return;
+    }
+    if tag == T_BR {
+        if visible(s) {
+            open_void(s, T_BR);
+        }
+        return;
+    }
+    if tag == T_P && s.depth > 0 {
+        // </p> closes only a <p> that is still open in its block.
+        let k = find_frame(s, s.depth, T_P, T_P, T_DIV, T_LI);
+        if k != NONE {
+            pop_to(s, k);
+        }
+        return;
+    }
+    if tag == T_OTHER {
+        // Unknown elements close only themselves, so that a stray end tag can't close a known element.
+        if s.depth > 0 && s.depth <= MAX_DEPTH && s.stack[s.depth - 1].tag == T_OTHER {
+            pop_to(s, s.depth - 1);
+        }
+        return;
+    }
+    let mut k = if s.depth < MAX_DEPTH { s.depth } else { MAX_DEPTH };
+    while k > 0 {
+        k -= 1;
+        if s.stack[k].tag == tag {
+            pop_to(s, k);
+            return;
+        }
+    }
+}
+
+#[total]
+pub fn close_frame(s: &mut State, frame: &Frame) {
+    let f = frame.flags;
+    if (f & F_EMIT) != 0 {
+        close_effects(s, frame);
+    }
+    if (f & F_SKIP) != 0 {
+        s.skip_open = dec(s.skip_open);
+    }
+    if (f & F_ROOT) != 0 {
+        s.root_open = dec(s.root_open);
+    }
+}
+
+#[total]
+pub fn close_effects(s: &mut State, frame: &Frame) {
+    let f = frame.flags;
+    let tag = frame.tag;
+    if (f & F_HEADING) != 0 {
+        close_marker(s, frame);
+        s.heading_open = dec(s.heading_open);
+        request_break(s, 2);
+        return;
+    }
+    if is_heading(tag) {
+        request_break(s, 2);
+        return;
+    }
+    let n = block_break(tag);
+    if n > 0 {
+        request_break(s, n);
+        return;
+    }
+    if (f & F_PRE) != 0 {
+        if (f & F_INNER_PRE) != 0 {
+            s.pre_depth = dec(s.pre_depth);
+            return;
+        }
+        if !s.at_line_start {
+            s.out.push(b'\n');
+        }
+        write_prefix(s);
+        s.out.extend_from_slice(b"```");
+        s.at_line_start = false;
+        s.pre_depth = dec(s.pre_depth);
+        s.pre_start = false;
+        request_break(s, 2);
+        return;
+    }
+    if tag == T_STRONG || tag == T_B {
+        if (f & F_COUNTED) != 0 {
+            s.bold_open = dec(s.bold_open);
+        }
+        if (f & F_MARK) != 0 && close_marker(s, frame) {
+            s.out.extend_from_slice(b"**");
+        }
+        return;
+    }
+    if tag == T_EM || tag == T_I {
+        if (f & F_COUNTED) != 0 {
+            s.italic_open = dec(s.italic_open);
+        }
+        if (f & F_MARK) != 0 && close_marker(s, frame) {
+            s.out.push(b'*');
+        }
+        return;
+    }
+    if tag == T_CODE || tag == T_KBD || tag == T_SAMP || tag == T_TT {
+        if (f & F_COUNTED) != 0 {
+            s.code_open = dec(s.code_open);
+        }
+        if (f & F_MARK) != 0 && close_marker(s, frame) {
+            s.out.push(b'`');
+        }
+        return;
+    }
+    if (f & F_MARK) != 0 {
+        if close_marker(s, frame) {
+            s.out.extend_from_slice(b"~~");
+        }
+        return;
+    }
+    if (f & F_LINK) != 0 {
+        if close_marker(s, frame) {
+            s.out.extend_from_slice(b"](");
+            write_url(s, frame.start, frame.end);
+            s.out.push(b')');
+        }
+        return;
+    }
+    if (f & F_QUOTE) != 0 {
+        s.quote_depth = dec(s.quote_depth);
+        request_break(s, 2);
+        return;
+    }
+    if (f & F_LIST) != 0 {
+        s.list_depth = dec(s.list_depth);
+        request_break(s, if s.list_depth == 0 { 2 } else { 1 });
+        return;
+    }
+    if (f & F_ITEM) != 0 {
+        close_marker(s, frame);
+        s.item_pending = false;
+        request_break(s, 1);
+        return;
+    }
+    if (f & F_CELL) != 0 {
+        s.space_pending = false;
+        s.pending_open.truncate(frame.mark);
+        s.out.extend_from_slice(b" |");
+        s.cell_depth = dec(s.cell_depth);
+        return;
+    }
+    if (f & F_ROW) != 0 {
+        let table = frame.parent;
+        if frame.count > 0 && table < MAX_DEPTH {
+            if s.stack[table].count == 0 {
+                s.out.push(b'\n');
+                write_prefix(s);
+                s.out.push(b'|');
+                let mut k = 0;
+                while k < frame.count {
+                    s.out.extend_from_slice(b" --- |");
+                    k += 1;
+                }
+            }
+            if s.stack[table].count < u32::MAX {
+                s.stack[table].count += 1;
+            }
+        }
+        request_break(s, 1);
+        return;
+    }
+    if tag == T_TABLE || tag == T_TR {
+        request_break(s, if tag == T_TABLE { 2 } else { 1 });
+    }
+}
+
+/// Converts with one mode.
+#[total]
+pub fn convert(input: &[u8], base: &[u8], mode: u8, main_only: bool) -> Vec<u8> {
+    let mut s = new_state(input, base, mode, main_only);
+    walk(&mut s, 1);
+    walk(&mut s, 2);
+    pop_to(&mut s, 0);
+    // Trim trailing whitespace, and end with one newline.
+    let mut out = s.out;
+    while out.len() > 0 && is_space(out[out.len() - 1]) {
+        out.truncate(out.len() - 1);
+    }
+    if out.len() > 0 {
+        out.push(b'\n');
+    }
+    out
+}
+
+/// Chooses the mode from the counts of <main> and <article>.
+#[total]
+pub fn choose_mode(input: &[u8], main_only: bool) -> u8 {
+    if !main_only {
+        return MODE_BODY;
+    }
+    let mut s = new_state(input, b"", MODE_BODY, main_only);
+    walk(&mut s, 1);
+    if s.articles == 1 {
+        return MODE_ARTICLE;
+    }
+    if s.mains > 0 {
+        return MODE_MAIN;
+    }
+    if s.articles > 0 {
+        return MODE_ARTICLE;
+    }
+    MODE_BODY
+}
+
+/// Converts an HTML document to Markdown. `base` is the document's URL, against which links resolve. With
+/// `main_only`, the result leaves out navigation, footers and other boilerplate.
+#[total]
+pub fn html_to_markdown(input: &[u8], base: &[u8], main_only: bool) -> Vec<u8> {
+    let mode = choose_mode(input, main_only);
+    let out = convert(input, base, mode, main_only);
+    if mode != MODE_BODY && out.len() < FALLBACK_BYTES {
+        return convert(input, base, MODE_BODY, main_only);
+    }
+    out
+}
+
+/// Adds one to a nesting count. The counts can't reach usize::MAX, as each comes from a tag in the input.
+#[total]
+pub fn inc(n: usize) -> usize {
+    if n < usize::MAX { n + 1 } else { n }
+}
+
+/// Takes one from a nesting count. Each is taken only from an element that added one, so it is never 0 here.
+#[total]
+pub fn dec(n: usize) -> usize {
+    if n > 0 { n - 1 } else { 0 }
 }

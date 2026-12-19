@@ -3,7 +3,7 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.markdown.crate.given use
     entities-bytes_equal-given, entities-decode_entity-given, entities-push_decoded-given,
-    text-contains_ignoring_case-given, text-equals_ignoring_case-given, text-is_boilerplate-given, url-scheme_length-given, url-push_url_bytes-given, url-push_resolved-given, text-push_decimal-given, scan-parse_attrs-given, scan-find_end_tag-given, scan-find-given, state-count_start_tag-given, state-write_prefix-given, state-begin_line-given, state-on_text-given
+    text-contains_ignoring_case-given, text-equals_ignoring_case-given, text-is_boilerplate-given, url-scheme_length-given, url-push_url_bytes-given, url-push_resolved-given, text-push_decimal-given, scan-parse_attrs-given, scan-find_end_tag-given, scan-find-given, state-count_start_tag-given, state-write_prefix-given, state-begin_line-given, state-on_text-given, state-walk-given, state-pop_to-given, state-cancel_soft_skips-given, state-close_effects-given, state-open_frame-given, state-write_language-given, state-find_frame-given, state-is_link_target-given, state-convert-given, state-write_url-given, state-on_end_tag-given, state-write_image-given
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
@@ -92,33 +92,33 @@ text-push_decimal = record {
 
 abbrev pub scan-parse_attrs {𝓁} : scan-parse_attrs-given {𝓁, _}
 scan-parse_attrs = record {
-  loop-i = λ now. now.end ≤ length now.input.now;
+  loop-i = λ now. now.start ≤ now.i × now.end ≤ length now.input.now;
   loop-i-measure = λ now. now.end - now.i;
-  loop-i-2 = λ now. now.pass_start ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-2 = λ now. now.start ≤ now.pass_start × now.pass_start ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
   loop-i-2-measure = λ now. now.end - now.i;
-  loop-i-3 = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-3 = λ now. now.start ≤ now.pass_start × now.pass_start ≤ now.name_start × now.name_start ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
   loop-i-3-measure = λ now. now.end - now.i;
-  loop-i-4 = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-4 = λ now. now.start ≤ now.pass_start × now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
   loop-i-4-measure = λ now. now.end - now.i;
-  loop-i-then-input-eq61 = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-then-input-eq61 = λ now. now.start ≤ now.pass_start × now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
   loop-i-then-input-eq61-measure = λ now. now.end - now.i;
-  loop-i-then-input-eq39 = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-then-input-eq39 = λ now. now.start ≤ now.pass_start × now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
   loop-i-then-input-eq39-measure = λ now. now.end - now.i;
-  loop-i-else-i-end = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-else-i-end = λ now. now.start ≤ now.pass_start × now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
   loop-i-else-i-end-measure = λ now. now.end - now.i;
 }
 
 abbrev pub scan-find_end_tag {𝓁} : scan-find_end_tag-given {𝓁, _}
 scan-find_end_tag = record {
-  loop-i = λ now. now.limit ≤ length now.input.now × now.name_start ≤ now.name_end × now.name_end ≤ length now.input.now × now.n ≡ now.name_end - now.name_start;
+  loop-i = λ now. now.start ≤ now.i × now.limit ≤ length now.input.now × now.name_start ≤ now.name_end × now.name_end ≤ length now.input.now × now.n ≡ now.name_end - now.name_start;
   loop-i-measure = λ now. now.limit - now.i;
-  loop-k = λ now. now.k ≤ now.n × now.i + 2 + now.n ≤ now.limit × now.limit ≤ length now.input.now × now.name_start ≤ now.name_end × now.name_end ≤ length now.input.now × now.n ≡ now.name_end - now.name_start;
+  loop-k = λ now. now.start ≤ now.i × now.k ≤ now.n × now.i + 2 + now.n ≤ now.limit × now.limit ≤ length now.input.now × now.name_start ≤ now.name_end × now.name_end ≤ length now.input.now × now.n ≡ now.name_end - now.name_start;
   loop-k-measure = λ now. now.n - now.k;
 }
 
 abbrev pub scan-find {𝓁} : scan-find-given {𝓁, _}
 scan-find = record {
-  loop-i = λ now. now.end ≤ length now.input.now;
+  loop-i = λ now. now.start ≤ now.i × now.end ≤ length now.input.now;
   loop-i-measure = λ now. now.end - now.i;
 }
 
@@ -148,4 +148,92 @@ state-on_text = record {
   loop-i-measure = λ now. now.end - now.i;
   loop-k = λ now. now.k ≤ length now.decoded × now.i < now.next × now.i < now.end × now.end ≤ length now.input.now;
   loop-k-measure = λ now. length now.decoded - now.k;
+}
+
+abbrev pub state-walk {𝓁} : state-walk-given {𝓁, _}
+state-walk = record {
+  loop-i = λ now. now.end ≡ length now.input.now;
+  loop-i-measure = λ now. now.end - now.i;
+  loop-i-then-input-ne60 = λ now. now.text_start < now.i × now.i ≤ now.end × now.end ≡ length now.input.now;
+  loop-i-then-input-ne60-measure = λ now. now.end - now.i;
+  loop-j = λ now. now.i + 4 ≤ now.j × now.j ≤ now.end × now.i < now.end × now.end ≡ length now.input.now;
+  loop-j-measure = λ now. now.end - now.j;
+  loop-j-then-is_alpha = λ now. now.name_start ≡ now.i + 2 × now.name_start ≤ now.j × now.j ≤ now.end × now.i + 2 < now.end × now.end ≡ length now.input.now;
+  loop-j-then-is_alpha-measure = λ now. now.end - now.j;
+  loop-j-then-is_alpha-2 = λ now. now.name_start ≡ now.i + 1 × now.name_start ≤ now.j × now.j ≤ now.end × now.i + 1 < now.end × now.end ≡ length now.input.now;
+  loop-j-then-is_alpha-2-measure = λ now. now.end - now.j;
+}
+
+abbrev pub state-pop_to {𝓁} : state-pop_to-given {𝓁, _}
+state-pop_to = record {
+  loop-d = λ now. 0 ≤ now.d;
+  loop-d-measure = λ now. now.d;
+}
+
+abbrev pub state-cancel_soft_skips {𝓁} : state-cancel_soft_skips-given {𝓁, _}
+state-cancel_soft_skips = record {
+  loop-k = λ now. now.k ≤ 512;
+  loop-k-measure = λ now. 512 - now.k;
+}
+
+abbrev pub state-close_effects {𝓁} : state-close_effects-given {𝓁, _}
+state-close_effects = record {
+  loop-k = λ now. now.k ≤ now.frame.now.count;
+  loop-k-measure = λ now. now.frame.count - now.k;
+}
+
+abbrev pub state-open_frame {𝓁} : state-open_frame-given {𝓁, _}
+state-open_frame = record {
+  loop-k = λ now. now.k ≤ now.level;
+  loop-k-measure = λ now. now.level - now.k;
+}
+
+abbrev pub state-write_language {𝓁} : state-write_language-given {𝓁, _}
+state-write_language = record {
+  loop-i = λ now. now.class_end ≤ length now.input.now;
+  loop-i-measure = λ now. now.class_end - now.i;
+  loop-i-2 = λ now. now.pass_start ≤ now.i × now.i ≤ now.class_end × now.class_end ≤ length now.input.now;
+  loop-i-2-measure = λ now. now.class_end - now.i;
+  loop-i-3 = λ now. now.pass_start ≤ now.word_start × now.word_start ≤ now.i × now.i ≤ now.class_end × now.class_end ≤ length now.input.now;
+  loop-i-3-measure = λ now. now.class_end - now.i;
+  loop-k = λ now. now.pass_start ≤ now.i × now.i ≤ now.class_end × now.class_end ≤ length now.input.now;
+  loop-k-measure = λ now. now.i - now.k;
+}
+
+abbrev pub state-find_frame {𝓁} : state-find_frame-given {𝓁, _}
+state-find_frame = record {
+  loop-k = λ now. now.k ≤ 512;
+  loop-k-measure = λ now. now.k;
+}
+
+abbrev pub state-is_link_target {𝓁} : state-is_link_target-given {𝓁, _}
+state-is_link_target = record {
+  loop-i = λ now. now.end ≤ length now.input.now;
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub state-convert {𝓁} : state-convert-given {𝓁, _}
+state-convert = record {
+  loop-out = λ now. 0 ≤ length now.out;
+  loop-out-measure = λ now. length now.out;
+}
+
+abbrev pub state-write_url {𝓁} : state-write_url-given {𝓁, _}
+state-write_url = record {
+  loop-i = λ now. now.end ≤ length now.input.now;
+  loop-i-measure = λ now. now.end - now.i;
+  loop-j = λ now. now.j ≤ now.end × now.end ≤ length now.input.now;
+  loop-j-measure = λ now. now.j;
+}
+
+abbrev pub state-on_end_tag {𝓁} : state-on_end_tag-given {𝓁, _}
+state-on_end_tag = record {
+  loop-k = λ now. now.k ≤ 512;
+  loop-k-measure = λ now. now.k;
+}
+
+abbrev pub state-write_image {𝓁} : state-write_image-given {𝓁, _}
+state-write_image = record {
+  loop-k = λ now. now.k ≤ length now.alt;
+  loop-k-measure = λ now. length now.alt - now.k;
 }

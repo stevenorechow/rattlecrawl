@@ -1,7 +1,7 @@
 load("@rattle//bazel:rules.bzl", "rattle_library")
 
-# The converter. lib.rt is in the Rust dialect, whose proofs are of memory safety; its plain Rattle submodules
-# (entities, text, url, scan, state) are #[total], with loop invariants in proofs/Invariants.antt.
+# The converter. Every function is in plain Rattle and #[total], with loop invariants in proofs/Invariants.antt;
+# lib.rt, in the Rust dialect, holds only constants and the module list.
 rattle_library(
     name = "markdown",
     visibility = ["//visibility:public"],

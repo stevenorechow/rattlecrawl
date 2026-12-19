@@ -56,7 +56,9 @@ pub fn empty_attrs() -> Attrs {
 /// Parses a start tag's attributes from `start`, which is after its name. Returns the index of its ">", or a
 /// value at or past `end`.
 #[total]
-pub fn parse_attrs(input: &[u8], start: usize, end: usize, attrs: &mut Attrs) -> usize {
+pub fn parse_attrs(input: &[u8], start: usize, end: usize, attrs: &mut Attrs) -> usize
+    ensures { start ≤ result }
+{
     *attrs = empty_attrs();
     let end = if end < input.len() { end } else { input.len() };
     let mut i = start;
@@ -144,7 +146,9 @@ pub fn parse_attrs(input: &[u8], start: usize, end: usize, attrs: &mut Attrs) ->
 /// Finds `</name` from `start`, ignoring case, where `name` is input[name_start..name_end) and ends there.
 /// Returns its index, or `end`.
 #[total]
-pub fn find_end_tag(input: &[u8], start: usize, end: usize, name_start: usize, name_end: usize) -> usize {
+pub fn find_end_tag(input: &[u8], start: usize, end: usize, name_start: usize, name_end: usize) -> usize
+    ensures { start ≤ end → start ≤ result }
+{
     if name_start > name_end || name_end > input.len() {
         return end;
     }
@@ -168,7 +172,9 @@ pub fn find_end_tag(input: &[u8], start: usize, end: usize, name_start: usize, n
 
 /// Finds the byte `c` from `start`. Returns its index, or a value at or past `end`.
 #[total]
-pub fn find(input: &[u8], start: usize, end: usize, c: u8) -> usize {
+pub fn find(input: &[u8], start: usize, end: usize, c: u8) -> usize
+    ensures { start ≤ result }
+{
     let end = if end < input.len() { end } else { input.len() };
     let mut i = start;
     while i < end && input[i] != c {
