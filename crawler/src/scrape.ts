@@ -258,6 +258,9 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
     if (opts.profile?.saveChanges && r.storageState) saveProfile(opts.profile.name, r.storageState);
     if (r.network) network = r.network;
     html = r.html;
+    // Next.js replaces the page with its own error screen when the page's
+    // scripts fail ("This page couldn't load"), still with HTTP 200.
+    if (/<html[^>]*\bid=["']__next_error__["']/i.test(html.slice(0, 2000))) warnings.push("the page's own scripts failed in the browser, so the rendered page is the site's error screen");
     finalUrl = r.url;
     status = r.status;
     contentType = "text/html";
@@ -457,6 +460,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   }
   if (formats.has("summary")) llm.push(summarize(page, opts.summaryLength).then((s) => void (doc.summary = s)));
   await Promise.all(llm);
+  if (isHtml && formats.has("markdown") && !(doc.markdown ?? "").trim()) warnings.push(`no text was found on the page${rendered ? " after rendering it" : ""}`);
   if (warnings.length) doc.warning = warnings.join("; ");
   return doc;
 }

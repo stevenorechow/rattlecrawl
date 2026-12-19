@@ -327,6 +327,13 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
       screenshot = "data:image/png;base64," + png.toString("base64");
     }
     await Promise.all(pending);
+    // After a bot check reloads the page, the new document can still be
+    // empty when it is read (seen under load). Give it up to 5 s to fill.
+    const bodyText = () => page.evaluate("document.body ? document.body.innerText.trim().length : 0").catch(() => 0) as Promise<number>;
+    for (let i = 0; i < 5 && !(await bodyText()); i++) {
+      await page.waitForLoadState("domcontentloaded").catch(() => {});
+      await page.waitForTimeout(1000);
+    }
     const brandStyles: BrandStyles | undefined = opts.brandStyles ? await page.evaluate(BRAND_STYLES_SCRIPT).catch(() => undefined) : undefined;
     return {
       url: page.url(),

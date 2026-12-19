@@ -35,6 +35,7 @@ const SITE: Record<string, [string, string]> = {
   "/brand": ["text/html", `<html><head><title>Acme</title><style>.hidden{display:none} .cta{background:#c0392b;color:#fff;padding:12px 40px}</style></head>
     <body style="margin:0"><div style="background:#0a7d55;height:60px;width:100%"><a href="/"><img class="hidden" src="/easter-egg.png"><svg width="40" height="20"><rect width="40" height="20"/></svg></a></div>
     <main><h1>Acme</h1><button class="cta">Buy</button></main></body></html>`],
+  "/next-error": ["text/html", '<!DOCTYPE html><html id="__next_error__"><head></head><body><h2>This page couldn’t load</h2></body></html>'],
   "/spa": ["text/html", '<html><body><div id="root"></div><script>document.getElementById("root").innerHTML = "<main><h1>Built by script</h1><p>' + "Rendered text. ".repeat(5) + '</p></main>"</script></body></html>'],
 };
 
@@ -225,6 +226,13 @@ test("brand reads the rendered page: button colour, visible logo; a bot check is
   assert.equal(b.primary, "#c0392b");
   assert.match(b.logo ?? "", /^data:image\/svg\+xml;base64,/);
   await assert.rejects(scrapeBrand(base + "/challenge", { timeout: 4_000 }), /bot check/);
+});
+
+test("a rendered page that is the framework's error screen carries a warning", async (t) => {
+  const { renderAvailable } = await import("../render.js");
+  if (!(await renderAvailable())) return t.skip("no browser");
+  const d = await scrape(base + "/next-error", { render: "always" });
+  assert.match(d.warning ?? "", /scripts failed in the browser/);
 });
 
 test("external extractor binary: used when it works, TypeScript fallback when it fails", async () => {
