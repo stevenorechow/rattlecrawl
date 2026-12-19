@@ -76,7 +76,7 @@ Our output is compared with Firecrawl's `onlyMainContent` Markdown for the same 
 - **Compiler bootstrap cost:** this is a viability finding in its own right.
   - The README says four to six hours on 12 cores with 32 GiB of memory.
   - This container has 4 cores and 15 GiB, plus 24 GiB of swap that I added.
-  - Started at 06:57 UTC. Stage 0 (AnTT, built by Cargo) took 13 minutes, and stage 1 took 4 hours 5 minutes (07:10 to 11:15). Stage 2 began at 11:15; stages 3 to 5 follow it.
+  - Started at 06:51 UTC. Stage 0 (AnTT, built by Cargo) took 18 minutes, and stage 1 took 4 hours 5 minutes (07:10 to 11:15). Stage 2 began at 11:15; stages 3 to 5 follow it.
   - After the compiler, a first proof also has to prove the logic and the standard library. The README estimates 90 minutes on 12 cores for that, and this repository has no release with those results precomputed.
   - Anyone who builds on Rattlecrawl inherits this cost, unless a prebuilt compiler and proof results are downloaded.
 - **Platform limits:** Rattle supports only x86-64 Linux. It has no package manager, and its standard library is incomplete: no networking, TLS or HTML parsing. This is why only the extractor is in Rattle and everything else is TypeScript.
