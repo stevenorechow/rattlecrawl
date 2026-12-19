@@ -7,6 +7,7 @@ import { FetchError, fetchUrl } from "./fetch.js";
 import { toMarkdown, type Engine } from "./extract.js";
 import { extractJson, summarize } from "./llm.js";
 import { extractImages, extractLinks, extractMeta } from "./meta.js";
+import { officeKind, officeToMarkdown } from "./office.js";
 import { render, renderAvailable, type Action } from "./render.js";
 
 export type Format =
@@ -138,12 +139,14 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
     if (res.truncated) warnings.push("response truncated at 10 MB");
   }
 
-  const isPdf = !rendered && !!bytes && (/application\/pdf/i.test(contentType) || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46));
-  const isHtml = !isPdf && (/html|xml/i.test(contentType) || /^\s*</.test(html.slice(0, 200)));
+  const office = !rendered && bytes ? officeKind(bytes, contentType) : null;
+  const isPdf = !office && !rendered && !!bytes && (/application\/pdf/i.test(contentType) || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46));
+  const isHtml = !isPdf && !office && (/html|xml/i.test(contentType) || /^\s*</.test(html.slice(0, 200)));
   let markdown: string;
   let engine: Engine | "none" = "none";
   let extractMs = 0;
   let fallbackReason: string | undefined;
+  let docTitle: string | undefined;
   if (isHtml) {
     let meta0 = extractMeta(html, finalUrl);
     let ex = await toMarkdown(html, meta0.base, mainOnly);
@@ -160,6 +163,18 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
     engine = ex.engine;
     extractMs = ex.ms;
     fallbackReason = ex.fallbackReason;
+  } else if (office) {
+    if (warnings.length) throw new FetchError("document larger than 10 MB", "UNSUPPORTED_CONTENT", status);
+    const t = performance.now();
+    let r: ReturnType<typeof officeToMarkdown>;
+    try {
+      r = officeToMarkdown(bytes!, office);
+    } catch (e) {
+      throw new FetchError(`cannot read ${office} document: ${(e as Error).message}`, "UNSUPPORTED_CONTENT", status);
+    }
+    markdown = r.markdown;
+    docTitle = r.title;
+    extractMs = performance.now() - t;
   } else if (isPdf) {
     if (warnings.length) throw new FetchError("PDF larger than 10 MB", "UNSUPPORTED_CONTENT", status);
     const t = performance.now();
@@ -176,7 +191,7 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
   const meta = isHtml ? extractMeta(html, finalUrl) : { base: finalUrl } as ReturnType<typeof extractMeta>;
   const doc: ScrapeDocument = {
     metadata: {
-      title: meta.title,
+      title: meta.title ?? docTitle,
       description: meta.description,
       language: meta.language,
       sourceURL: url,
