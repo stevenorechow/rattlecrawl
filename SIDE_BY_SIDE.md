@@ -2,10 +2,10 @@
 
 Measured on 2026-12-19 in this container. Short version:
 
-- **Fetching (live run, added after the sites were allowed):** rattlecrawl fetched **19 of 28** pages through its own fetcher, against Firecrawl's 26 and Webclaw's 22. It lost on bot protection: Cloudflare (LEGO, G2, AP News), DataDome (Etsy), YouTube's rate limit, and two Best Buy timeouts. One more failure, GitHub, was this sandbox's proxy, not GitHub. Rattlecrawl ran from a cloud data-centre address with no proxy, which is how a self-hosted install runs by default; Firecrawl and Webclaw run on their own infrastructure.
+- **Fetching (live run, added after the sites were allowed):** rattlecrawl fetched **19 of 28** pages through its own fetcher, against Firecrawl's 26 and Webclaw's 22. It lost on bot protection: Cloudflare (LEGO, AP News), DataDome captchas (G2, Etsy), YouTube's rate limit, and two Best Buy timeouts. A later look showed the LEGO and AP News challenges could not have passed here: the browser had to load Cloudflare's challenge script from `challenges.cloudflare.com`, and this sandbox's proxy refused that host. One more failure, GitHub, was this sandbox's proxy, not GitHub. Rattlecrawl ran from a cloud data-centre address with no proxy, which is how a self-hosted install runs by default; Firecrawl and Webclaw run on their own infrastructure.
 - **Extraction from the same HTML:** on a held-out set whose checklist was written by someone who never saw any tool's output, **rattlecrawl scored 64 of 71 facts and Firecrawl 67**, with 6 boilerplate strings against Firecrawl's 4. After one general fix, found on that set and described below, rattlecrawl scored 66. On the 9 pages Webclaw fetched, rattlecrawl and Webclaw tie at 51 of 54 once Webclaw's separately returned title is counted (49 without it).
 - **Extraction on the pages rattlecrawl fetched itself:** 52 of 54 facts on the 9 held-out pages, against Firecrawl's 51 on the same pages.
-- **The claim "beats both" is not supported.** Rattlecrawl fetches the fewest pages of the three, is level with Firecrawl and Webclaw on extraction, and is behind Firecrawl on brand logos and colours.
+- **The claim "beats both" is not supported.** Rattlecrawl fetches the fewest pages of the three, is level with Firecrawl and Webclaw on extraction, and on brand is level with Firecrawl on logos and slightly behind on primary colours (see Brand results).
 
 ## Method
 
@@ -21,7 +21,7 @@ Measured on 2026-12-19 in this container. Short version:
 
 | Set | Firecrawl | Webclaw | rattlecrawl |
 |---|---|---|---|
-| Development (15) | 14: Reddit refused ("URL is blocked by Firecrawl policy") | 12: Best Buy HTTP 500 (twice), G2 bot challenge (HTTP 502), YouTube HTTP 502 | 10: Cloudflare challenge on LEGO and G2; YouTube redirected to Google's "unusual traffic" page (HTTP 429); Best Buy timed out at 60 s; GitHub refused by this sandbox's proxy |
+| Development (15) | 14: Reddit refused ("URL is blocked by Firecrawl policy") | 12: Best Buy HTTP 500 (twice), G2 bot challenge (HTTP 502), YouTube HTTP 502 | 10: Cloudflare challenge on LEGO; DataDome captcha on G2 (first reported as Cloudflare: G2 serves DataDome through Cloudflare, now detected correctly); YouTube redirected to Google's "unusual traffic" page (HTTP 429); Best Buy timed out at 60 s; GitHub refused by this sandbox's proxy |
 | Held-out (13) | 12: Allrecipes refused (same policy error) | 10: Best Buy HTTP 500 (twice), Costco timed out (twice), Etsy bot challenge | 9: Cloudflare challenge on AP News; DataDome on Etsy; Allrecipes HTTP 402 (the publisher refuses this address); Best Buy timed out at 60 s |
 | Total (28) | 26 | 22 | 19 (20 of 28 would be the best case, if GitHub, blocked here by the sandbox, had worked) |
 
@@ -76,16 +76,26 @@ Webclaw returns the page title in a separate field rather than in its Markdown. 
 
 **A finding against rattlecrawl that the checklist does not catch:** on Wikipedia it keeps the article's maintenance banners ("This article has multiple issues"), which Firecrawl drops. On LEGO it leaves out membership and shipping text that Firecrawl keeps.
 
+## Brand results
+
+Rattlecrawl's brand tool now reads the page as a browser draws it, when a browser is installed: the background of visible buttons (weighted by size), else the header's background, else the page's declared `theme-color`, else button rules and variables in the stylesheets, else the link colour. The logo is the first visible image or SVG in a link to the home page or one marked as the logo. A page that is a bot check is reported as an error, not branded "Just a moment...". The API and MCP brand tools now go through the same fetcher as scrape, with its block detection and browser fallback.
+
+**Held-out set 1** (6 sites, frozen before the logo change, scored before the fixes above; `crawler/bench/sbs/live/brand-heldout.json`): rattlecrawl matched Firecrawl's logo on 4 of 6 and its primary colour on 2 of 6. Stack Overflow came back as the Cloudflare page; Wikipedia came back as its publisher (the Wikimedia Foundation). Firecrawl was clearly better.
+
+**Held-out set 2** (5 sites, frozen before the computed-style change; `brand-heldout2.json`): neither tool clearly ahead. The logo agreed on Hacker News; Firecrawl gave no logo for Paul Graham and docs.rs where rattlecrawl fell back to the favicon. Rattlecrawl missed Hacker News's orange (fixed afterwards, see below); Paul Graham and docs.rs differ with no clear right answer; NPR's text site has no colours; Firecrawl refused Reddit, and rattlecrawl returned Reddit's wordmark and #d93900.
+
+**All 16 sites after the fixes** (now all development, so tuned): logos match Firecrawl's on all 11 where Firecrawl found one. Primary colour matches on 7 (Allbirds, Good Food, Stripe, Stack Overflow, Python, Wikipedia, Hacker News), is Firecrawl's *secondary* colour on 3 (arXiv, martinfowler.com, docs.rs), and differs on 3 (React, MDN, Costco). Costco's page crashed in this sandbox's browser (its scripts' hosts are not allowed), so its colours came from the stylesheets; in one earlier run, when the page rendered, it matched Firecrawl's #005DAB. MDN's colour varied between runs (#A4CEFE, Firecrawl's, in two runs; #089141 in the last).
+
 ## The user's list of gaps
 
 The list came from the user's own testing of another tool. Each item is marked **done** (checked on a real page's HTML), **tested against a mock** (a local server stands in for the real service), or **not verified**.
 
 | Gap | rattlecrawl now | Evidence |
 |---|---|---|
-| G2 failed with a bot challenge | **Not fixed.** Live, rattlecrawl hit the same wall: a Cloudflare challenge, which its browser retry did not pass, twice. It reports the block clearly (`blocked: cloudflare`) instead of returning the challenge page. On Firecrawl's G2 HTML it extracts the rating, 4.7 from 2,164 reviews. | live run |
+| G2 failed with a bot challenge | **Not fixed.** Live, rattlecrawl hit the same wall: a DataDome interactive captcha (served through Cloudflare's CDN), which its browser retry did not pass, twice. It reports the block clearly (`blocked: datadome`) instead of returning the challenge page; rattlecrawl does not solve captchas. On Firecrawl's G2 HTML it extracts the rating, 4.7 from 2,164 reviews. | live run |
 | YouTube returned no captions | **Not verified live:** YouTube redirected rattlecrawl to Google's "unusual traffic" page (HTTP 429), twice, so the video page itself never loaded. Offline, on the real page's HTML, it finds 6 caption tracks, the length and the view count. Choosing a track and turning YouTube's caption format into text are unit-tested. **Downloading the captions was never exercised.** In this run Firecrawl's Markdown had no transcript either. | `sites.test.ts`, live run |
 | Best Buy ratings came back as 0 | **done** for page data: a product with no reviews gets no rating (Best Buy, development set) and the held-out Best Buy page gets 4.8 from 32,784. **Tested against a mock** for LLM extraction: schema fields can be null, and the prompt says to use null rather than 0. | `sites.test.ts`, `unit.test.ts` |
-| Brand tool gave no colours or logo for stripe.com | **Done for Stripe, partly elsewhere.** Live on stripe.com: name "Stripe", logo = the inline Stripe SVG, colours, fonts, and primary colour #533afd, the same as Firecrawl's. That primary colour comes from Stripe's button rule once its CSS variables are resolved, a change I made after seeing Stripe's stylesheets, so Stripe is tuned. On four sites it was not tuned on, rattlecrawl's primary colour matched Firecrawl's on Allbirds (#1990c6) and BBC Good Food (#528336) and differed on React (#404756, Firecrawl's secondary; Firecrawl says #087EA4) and MDN. On all four, rattlecrawl's logo was a favicon or touch icon while Firecrawl found the real logo. **Firecrawl's branding is still better.** Webclaw returned no colours and no logo for Stripe. | `sites.test.ts`, live run |
+| Brand tool gave no colours or logo for stripe.com | **Done for Stripe; level with Firecrawl on logos elsewhere, slightly behind on colours.** Live on stripe.com: name "Stripe", the inline Stripe SVG logo, and primary colour #533afd, the same as Firecrawl's (tuned: found after reading Stripe's stylesheets). Across 16 sites, see Brand results below. Webclaw returned no colours and no logo for Stripe. | `sites.test.ts`, `integration.test.ts`, live run |
 | Research left out the plan price | **not verified**: research needs an Anthropic key, which this environment does not have. | none |
 | Costco search page empty; same-day pages redirect to login | **Not verified.** Live, rattlecrawl fetched a Costco category page and a Costco product page without a browser and without being blocked, but the category page has no products in its HTML, for every tool, and its automatic browser rendering did not trigger on it. Search results and same-day pages were not in the test set. | live run |
 | LEGO gallery images came back as page links | **done**: 39 image files from LEGO's product page. | development set |
@@ -96,6 +106,6 @@ The list came from the user's own testing of another tool. Each item is marked *
 
 ## What would change the result
 
-1. **Bot protection is the gap.** Rattlecrawl lost 6 of 28 pages to Cloudflare, DataDome, YouTube's rate limit and Best Buy. Running it through a residential proxy (`RATTLECRAWL_PROXY`) is the cheapest test of whether that closes the gap; solving challenges is a larger project and an arms race.
-2. A fresh held-out set, so the title fix is measured on pages it was not found on.
-3. Brand logos: find the site's logo (an `<svg>` or `<img>` in the link to the home page) rather than falling back to the favicon.
+1. **Bot protection is the gap.** Rattlecrawl lost 6 of 28 pages to Cloudflare, DataDome, YouTube's rate limit and Best Buy. Two of those (LEGO, AP News) need `challenges.cloudflare.com` allowed in this sandbox before they say anything about rattlecrawl. G2 and Etsy are interactive DataDome captchas, which rattlecrawl will not solve. Running it through a residential proxy (`RATTLECRAWL_PROXY`) is the cheapest test of whether the rest closes; solving challenges is a larger project and an arms race.
+2. **Best Buy:** plain HTTP now gets half the time budget when a browser is installed, and a timeout is retried in the browser with the rest (tested against a local server that never answers non-browser clients). Live, Best Buy's page through the browser ended in a 502 from this sandbox's proxy after 32 s, so the change is not verified on Best Buy.
+3. A fresh held-out set, on hosts not yet used, so the title and brand fixes are measured on pages they were not found on.

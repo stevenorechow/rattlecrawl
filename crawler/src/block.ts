@@ -27,10 +27,12 @@ export function detectBlock(status: number, headers: Record<string, string>, htm
   if (/Incapsula incident ID/i.test(body)) return { vendor: "imperva", reason: "Imperva (Incapsula) block" };
   if (h("x-amzn-waf-action")) return { vendor: "aws-waf", reason: "AWS WAF challenge" };
   if (!refused) return null;
+  // DataDome pages are often served through Cloudflare's CDN, so they are
+  // recognised before the generic Cloudflare server-and-Ray-ID rule.
+  if (h("x-datadome") || /captcha-delivery\.com/.test(body)) return { vendor: "datadome", reason: "DataDome check" };
   if (/\/cdn-cgi\/challenge-platform\/|\bcf-chl-|_cf_chl_opt/.test(body) || (server.includes("cloudflare") && /cf-error-details|ray id/i.test(body))) {
     return { vendor: "cloudflare", reason: `Cloudflare challenge or block (HTTP ${status})` };
   }
-  if (h("x-datadome") || /captcha-delivery\.com/.test(body)) return { vendor: "datadome", reason: "DataDome check" };
   if (/px-captcha|_pxCaptcha|perimeterx\.net|human-challenge/i.test(body)) return { vendor: "perimeterx", reason: "PerimeterX (HUMAN) check" };
   if (/_Incapsula_Resource/.test(body)) return { vendor: "imperva", reason: "Imperva (Incapsula) block" };
   if (/awswaf|aws-waf-token/i.test(body)) return { vendor: "aws-waf", reason: "AWS WAF challenge" };

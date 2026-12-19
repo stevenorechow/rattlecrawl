@@ -5,7 +5,7 @@ Status: **morning report**. Last update: 2026-12-19 18:00 UTC. Everything below 
 ## Bottom line
 
 - **The product works, including on real websites.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
-- **Side by side with Firecrawl and Webclaw** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)): on the same HTML, rattlecrawl's extraction is slightly behind Firecrawl's (64 of 71 checked facts on a held-out set against 67; 66 after one fix found on that set) and level with Webclaw's on the pages Webclaw fetched. Fetching decided more of the comparison than extraction. In a live run, rattlecrawl fetched 19 of 28 pages through its own fetcher, against Firecrawl's 26 and Webclaw's 22; it lost on Cloudflare, DataDome, YouTube's rate limit and Best Buy, from a data-centre address with no proxy. On the pages it fetched, its extraction matched Firecrawl's (52 of 54 held-out facts against 51). **It does not beat both: it fetches the fewest pages of the three.** Firecrawl's brand logos and colours are also better.
+- **Side by side with Firecrawl and Webclaw** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)): on the same HTML, rattlecrawl's extraction is slightly behind Firecrawl's (64 of 71 checked facts on a held-out set against 67; 66 after one fix found on that set) and level with Webclaw's on the pages Webclaw fetched. Fetching decided more of the comparison than extraction. In a live run, rattlecrawl fetched 19 of 28 pages through its own fetcher, against Firecrawl's 26 and Webclaw's 22; it lost on Cloudflare, DataDome, YouTube's rate limit and Best Buy, from a data-centre address with no proxy. On the pages it fetched, its extraction matched Firecrawl's (52 of 54 held-out facts against 51). **It does not beat both: it fetches the fewest pages of the three.** On brand, after reading colours and logos from the rendered page, it is level with Firecrawl on logos and slightly behind on primary colours across 16 sites (two held-out sets of 6 and 5, scored before the fixes they prompted: Firecrawl clearly ahead on the first, neither ahead on the second).
 - **The Rattle extractor is proved, and it works.**
   - **It is proved never to crash or hang on any input.** Every function of the HTML-to-Markdown converter (66 functions, 2,150 lines) is `#[total]`: it cannot panic, overflow, index out of bounds or loop forever, on any input, and none has a precondition.
   - **Memory safety is proved for the whole binary:** no out-of-bounds access, use after free or other undefined behaviour, on any input. No axioms are involved, because there is no foreign code.
@@ -45,7 +45,7 @@ Status: **morning report**. Last update: 2026-12-19 18:00 UTC. Everything below 
 | Map: sitemaps, sitemap indexes, gzip, page links, search filter | yes | yes | yes (localhost; gzip and indexes untested) |
 | Batch scrape, crawl jobs with status and cancel | yes | yes | yes (localhost): crawl jobs, and a batch of four URLs including a 404 |
 | Change tracking, with a line diff | yes | yes | yes (localhost): "new", then "same", then "changed" with a diff after an edit |
-| Brand extraction: name, logo, primary colour, colours, fonts, socials | yes | yes | yes: Stripe's real HTML (name and logo right; no primary colour found offline) and local pages |
+| Brand extraction: name, logo, primary colour, colours, fonts, socials | yes | yes | yes: 16 live sites against Firecrawl's branding (logos match on all 11 where Firecrawl found one; primary colour matches on 7, is Firecrawl's secondary on 3, differs on 3), a local rendered page, and a bot-check page reported as an error |
 | Search: Brave, SearXNG, DuckDuckGo HTML | yes | yes | DuckDuckGo result parsing only; no live provider call |
 | LLM extract, summary, research (Claude API, `claude-opus-5-5`) | yes | yes | against a local mock of the API only: there is no API key in this environment |
 | REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, batch, map, crawl, brand and auth tested |
@@ -134,7 +134,7 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 | Summaries | yes | yes | written, tested against a mock |
 | Deep research | yes | yes | written, tested against a mock |
 | Change tracking | yes | no | tested on localhost |
-| Brand extraction | yes, best of the three on Stripe | yes, but no colours or logo on Stripe | name and logo right on Stripe's HTML; no primary colour offline |
+| Brand extraction | yes, best of the three on Stripe | yes, but no colours or logo on Stripe | level with Firecrawl on logos, slightly behind on primary colours (16 live sites); reads the rendered page |
 | Product data, YouTube captions, Reddit threads | yes, except Reddit (refused) | yes | product data on real pages; Reddit against a mock; caption download never exercised |
 | PDF documents | yes | partial | yes, tested (text through pdf.js; no OCR, tables or layout) |
 | Office documents (Word, Excel, PowerPoint) | yes | partial | yes, tested (not legacy .doc, .xls, .ppt) |

@@ -9,16 +9,15 @@ import { authRequired, charge, CreditsExhausted, chargeCurrent, creditUsage, ide
 import { checkProfileName, deleteProfile, listProfiles } from "./profiles.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { extractBrand } from "./brand.js";
 import { crawl, type CrawlOptions } from "./crawl.js";
 import { engineInfo } from "./engine.js";
-import { FetchError, fetchUrl } from "./fetch.js";
+import { FetchError } from "./fetch.js";
 import { cancelJob, createJob, finishJob, getJob, jobView, type Job } from "./jobs.js";
 import { LlmError } from "./llm.js";
 import { mapSite } from "./map.js";
 import { buildMcpServer, VERSION } from "./mcp.js";
 import { extractFromUrls, research } from "./research.js";
-import { scrape, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
+import { scrape, scrapeBrand, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
 import { search, searchImages } from "./search.js";
 
 const MAX_BODY = 5 * 1024 * 1024;
@@ -296,9 +295,9 @@ async function routeApi(req: IncomingMessage, res: ServerResponse, url: URL, pat
   } else if (method === "POST" && p === "/research") {
     send(res, 200, { success: true, data: await research(requireString(body, "question"), { maxSources: body.maxSources as number | undefined }) });
   } else if (method === "POST" && p === "/brand") {
-    const r = await fetchUrl(requireString(body, "url"));
+    const brand = await scrapeBrand(requireString(body, "url"));
     chargeCurrent(1);
-    send(res, 200, { success: true, data: await extractBrand(r.text, r.url) });
+    send(res, 200, { success: true, data: brand });
   } else if (method === "GET" && (p === "/team/credit-usage" || p === "/team/usage")) {
     if (!k) throw new HttpError(404, "usage is counted only when the server has API keys");
     send(res, 200, { success: true, data: creditUsage(k) });

@@ -3,7 +3,8 @@
 
 import { fetchUrl } from "./fetch.js";
 import { extractMeta, resolve, scanTags } from "./meta.js";
-import { isType, jsonLdNodes, str } from "./jsonld.js";
+import { isType, jsonLdNodes, str, type Node as LdNode } from "./jsonld.js";
+import type { BrandStyles } from "./render.js";
 
 export interface Brand {
   name?: string;
@@ -12,8 +13,11 @@ export interface Brand {
   favicon?: string;
   ogImage?: string;
   themeColor?: string;
-  // The background of the site's button rules (CSS variables resolved), or
-  // a CSS variable named primary, brand or accent; else the theme colour.
+  // From the rendered page when a browser ran: the background of its visible
+  // buttons (weighted by area), else the header's background, else the most
+  // used link colour. Without a browser: the background of the site's button
+  // rules (CSS variables resolved), or a CSS variable named primary, brand or
+  // accent; else the theme colour.
   // Unset when the page gives none of these: the most used colour is often
   // not the brand's.
   primary?: string;
@@ -95,18 +99,83 @@ function primaryFromCss(css: string): string | undefined {
   return best(buttons) ?? best(named);
 }
 
+// The logo in the link to the site's home page, which is where most sites
+// put it: an inline <svg> (returned as a data: URL) or an <img>.
+function homeLinkLogo(html: string, pageUrl: string, base: string): string | undefined {
+  const origin = new URL(pageUrl).origin;
+  const page = html.slice(0, 2 * 1024 * 1024).replace(/<!--[\s\S]*?-->|<(script|style|template|noscript)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  let seen = 0;
+  for (const m of page.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']*)["'][^>]*>/gi)) {
+    if (++seen > 200) break;
+    let target: URL;
+    try {
+      target = new URL(m[1], base);
+    } catch {
+      continue;
+    }
+    // The home page ("/" or one locale segment such as "/en-US/"), or any
+    // same-site link the markup itself calls the logo.
+    const home = /^\/([a-z]{2}(-[a-z]{2,4})?\/?)?$/i.test(target.pathname) && !target.search;
+    if (target.origin !== origin || !(home || /logo/i.test(m[0].replace(m[1], "")))) continue;
+    const start = m.index! + m[0].length;
+    const end = page.indexOf("</a>", start);
+    if (end < 0 || end - start > 64 * 1024) continue;
+    const inner = page.slice(start, end);
+    const svg = /<svg\b[\s\S]*?<\/svg\s*>/i.exec(inner)?.[0];
+    if (svg) return "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
+    const img = /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i.exec(inner)?.[1];
+    if (img) return resolve(img, base) ?? undefined;
+  }
+  return undefined;
+}
+
+// A colour that can carry a brand: mostly opaque and not grey.
+function brandColour(c: string): string | null {
+  const alpha = /^rgba\([^)]*,\s*([\d.]+)\s*\)$/.exec(c.trim());
+  if (alpha && Number(alpha[1]) < 0.5) return null;
+  const hex = normColor(c);
+  return hex && !isNeutral(hex) ? hex : null;
+}
+
+export function primaryFromComputed(s: BrandStyles | undefined): string | undefined {
+  if (!s) return undefined;
+  const top = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const buttons = new Map<string, number>();
+  for (const b of s.buttons) {
+    const c = brandColour(b.background);
+    if (c) buttons.set(c, (buttons.get(c) ?? 0) + b.area);
+  }
+  const header = s.header ? brandColour(s.header) : null;
+  return top(buttons) ?? header ?? undefined;
+}
+
+// The most used link colour, leaving out the browser's own defaults for
+// unstyled links (#0000ee, visited #551a8b).
+function linkColour(s: BrandStyles | undefined): string | undefined {
+  const links = new Map<string, number>();
+  for (const l of s?.links ?? []) {
+    const c = brandColour(l.color);
+    if (c && c !== "#0000ee" && c !== "#551a8b") links.set(c, (links.get(c) ?? 0) + l.count);
+  }
+  return [...links].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
 function isNeutral(hex: string): boolean {
   const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
   return Math.max(r, g, b) - Math.min(r, g, b) < 16;
 }
 
-export async function extractBrand(html: string, pageUrl: string, fetchCss = true): Promise<Brand> {
+export async function extractBrand(html: string, pageUrl: string, fetchCss = true, computed?: BrandStyles): Promise<Brand> {
   const meta = extractMeta(html, pageUrl);
   const nodes = jsonLdNodes(html);
-  const org = nodes.find((n) => isType(n, "Organization", "Corporation", "OnlineBusiness", "LocalBusiness"));
+  const orgTypes = ["Organization", "Corporation", "OnlineBusiness", "LocalBusiness", "NewsMediaOrganization"];
+  const org = nodes.find((n) => isType(n, ...orgTypes));
+  // A page's publisher is weaker evidence: it can be the site's parent
+  // organisation (Wikipedia's is the Wikimedia Foundation).
+  const publisher = org ? undefined : nodes.map((n) => n.publisher).find((p): p is LdNode => !!p && typeof p === "object" && !Array.isArray(p) && isType(p as LdNode, ...orgTypes));
   const site = nodes.find((n) => isType(n, "WebSite"));
   const brand: Brand = {
-    name: str(org?.name) ?? str(site?.name) ?? meta.ogSiteName ?? nameFromTitle(meta.title, pageUrl),
+    name: str(org?.name) ?? str(site?.name) ?? meta.ogSiteName ?? nameFromTitle(meta.title, pageUrl) ?? str(publisher?.name),
     description: meta.description ?? meta.ogDescription,
     favicon: meta.favicon,
     ogImage: meta.ogImage,
@@ -168,8 +237,13 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
   }
   brand.colors = [...colors].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([value, count]) => ({ value, count }));
   const theme = brand.themeColor ? normColor(brand.themeColor) : null;
-  brand.primary = primaryFromCss(all) ?? (theme && !isNeutral(theme) ? theme : undefined);
+  // Strongest evidence first: what the rendered page shows on its buttons or
+  // header, then the colour the author declared (theme-color), then the
+  // stylesheets' button rules and variables, then the link colour.
+  brand.primary = primaryFromComputed(computed) ?? (theme && !isNeutral(theme) ? theme : undefined) ?? primaryFromCss(all) ?? linkColour(computed);
   brand.fonts = [...fonts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([family, count]) => ({ family, count }));
-  brand.logo ??= imgLogo ?? touchIcon ?? brand.favicon;
+  const publisherLogo = str(publisher?.logo, "url");
+  const shownLogo = computed?.logo?.svg ? "data:image/svg+xml;base64," + Buffer.from(computed.logo.svg).toString("base64") : computed?.logo?.src;
+  brand.logo ??= shownLogo ?? homeLinkLogo(html, pageUrl, meta.base) ?? (publisherLogo ? resolve(publisherLogo, meta.base) ?? undefined : undefined) ?? imgLogo ?? touchIcon ?? brand.favicon;
   return brand;
 }

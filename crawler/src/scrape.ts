@@ -13,7 +13,7 @@ import { cacheGet, cacheKey, cachePut } from "./cache.js";
 import { extractEmails, extractPhoneNumbers, filterTags, parseWithRules, removeBase64Images, type ParseRules } from "./extras.js";
 import { officeKind, officeToMarkdown } from "./office.js";
 import { checkProfileName, loadProfile, saveProfile, type ProfileOption } from "./profiles.js";
-import { render, renderAvailable, type Action, type NetworkCapture } from "./render.js";
+import { browserInstalled, render, renderAvailable, type Action, type BrandStyles, type NetworkCapture } from "./render.js";
 import { captionsToText, enrichPage, pickCaptions, restoreTitle, type ProductInfo, type VideoInfo } from "./enrich.js";
 import { redditThread } from "./sites.js";
 
@@ -214,6 +214,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   let actions: ScrapeDocument["actions"];
   let network: NetworkCapture[] | undefined;
   let truncated = false;
+  let brandStyles: BrandStyles | undefined;
   const warnings: string[] = [];
   if (opts.location?.country && !process.env.RATTLECRAWL_PROXY) warnings.push("location.country has no effect without a proxy in that country (RATTLECRAWL_PROXY)");
 
@@ -237,11 +238,11 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   }
 
   let resHeaders: Record<string, string> = {};
-  const doRender = async (browserUserAgent = false) => {
+  const doRender = async (browserUserAgent = false, timeoutMs = opts.timeout) => {
     const r = await render(url, {
       browserUserAgent,
       waitFor: opts.waitFor,
-      timeoutMs: opts.timeout,
+      timeoutMs,
       screenshot: formats.has("screenshot") || formats.has("screenshot@fullPage"),
       fullPage: formats.has("screenshot@fullPage"),
       actions: opts.actions,
@@ -251,7 +252,9 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
       returnStorageState: !!opts.profile?.saveChanges,
       locale: languages[0],
       networkUrls: formats.has("network") ? opts.networkOptions?.urls : undefined,
+      brandStyles: formats.has("branding"),
     });
+    brandStyles = r.brandStyles;
     if (opts.profile?.saveChanges && r.storageState) saveProfile(opts.profile.name, r.storageState);
     if (r.network) network = r.network;
     html = r.html;
@@ -266,15 +269,32 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   if (wantsBrowser && opts.render !== "never") {
     await doRender();
   } else {
-    const res = await fetchUrl(url, { timeoutMs: opts.timeout, headers });
-    html = res.text;
-    bytes = res.bytes;
-    resHeaders = res.headers;
-    finalUrl = res.url;
-    status = res.status;
-    contentType = res.contentType || "text/html";
-    truncated = res.truncated;
-    if (res.truncated) warnings.push("response truncated at 10 MB");
+    // With a browser available, plain HTTP gets half the time budget: some
+    // sites hold connections from non-browser clients open without answering,
+    // and the browser then gets the rest.
+    const budget = opts.timeout ?? 30_000;
+    const browserOk = opts.render !== "never" && (await browserInstalled());
+    const started = Date.now();
+    let res: Awaited<ReturnType<typeof fetchUrl>> | null = null;
+    try {
+      res = await fetchUrl(url, { timeoutMs: browserOk ? Math.max(5_000, Math.floor(budget / 2)) : budget, headers });
+    } catch (e) {
+      // Only a timeout: a refused connection or a DNS failure would fail in
+      // the browser too.
+      if (!(browserOk && e instanceof FetchError && e.code === "TIMEOUT" && (await renderAvailable()))) throw e;
+      warnings.push("plain HTTP timed out; retried in a browser");
+      await doRender(true, Math.max(5_000, budget - (Date.now() - started)));
+    }
+    if (res) {
+      html = res.text;
+      bytes = res.bytes;
+      resHeaders = res.headers;
+      finalUrl = res.url;
+      status = res.status;
+      contentType = res.contentType || "text/html";
+      truncated = res.truncated;
+      if (res.truncated) warnings.push("response truncated at 10 MB");
+    }
   }
 
   let blocked = /html/i.test(contentType) || /^\s*</.test(html.slice(0, 200)) ? detectBlock(status, resHeaders, html) : null;
@@ -414,7 +434,20 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   if (video) doc.video = video;
   if (screenshot) doc.screenshot = screenshot;
   if (actions) doc.actions = actions;
-  if (formats.has("branding") && isHtml) doc.branding = await extractBrand(html, finalUrl);
+  // A bot check's page carries the challenge's look, not the site's.
+  if (formats.has("branding") && isHtml && !blocked) {
+    // Colours and the visible logo are read from the page as a browser draws
+    // it. The rest comes from the HTML already fetched: a page whose scripts
+    // fail in the browser (Costco's crashed here) still has a good title.
+    if (!brandStyles && opts.render !== "never" && (await browserInstalled()) && (await renderAvailable())) {
+      try {
+        brandStyles = (await render(finalUrl, { brandStyles: true, timeoutMs: opts.timeout, headers, locale: languages[0] })).brandStyles;
+      } catch (e) {
+        warnings.push(`brand colours from stylesheets only; the browser failed: ${(e as Error).message}`);
+      }
+    }
+    doc.branding = await extractBrand(html, finalUrl, true, brandStyles);
+  }
   if (formats.has("changeTracking")) doc.changeTracking = await trackChange(finalUrl, markdown, opts.changeTrackingOptions?.tag);
   const page = { url: finalUrl, markdown };
   const llm: Promise<void>[] = [];
@@ -425,4 +458,11 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   await Promise.all(llm);
   if (warnings.length) doc.warning = warnings.join("; ");
   return doc;
+}
+
+/** A site's brand, read from the page as a browser shows it when one is available. */
+export async function scrapeBrand(url: string, opts: { timeout?: number } = {}): Promise<Brand> {
+  const doc = await scrape(url, { formats: ["branding"], timeout: opts.timeout });
+  if (!doc.branding) throw new FetchError(doc.warning ?? `no brand: ${url} is not an HTML page`, "BLOCKED", doc.metadata.statusCode);
+  return doc.branding;
 }

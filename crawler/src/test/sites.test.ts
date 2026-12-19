@@ -89,6 +89,37 @@ test("brand: structured name and logo; alt text that mentions a logo is not the 
   assert.match(b2.logo ?? "", /^data:image\/svg\+xml;base64,/);
 });
 
+test("the logo is taken from the link to the home page, before icons", async () => {
+  const html = `<html><head><title>Docs</title><link rel="apple-touch-icon" href="/touch.png"></head><body>
+    <a href="/en-US/docs/x"><img src="/not-logo.png"></a><a href="/en-US/" class="home"><svg viewBox="0 0 1 1"><path d="M0 0"/></svg></a></body></html>`;
+  const b = await extractBrand(html, "https://docs.example/en-US/docs/y", false);
+  assert.match(b.logo ?? "", /^data:image\/svg\+xml;base64,/);
+  const img = await extractBrand(`<a href="https://shop.example/"><img src="/brand.png" alt=""></a>`, "https://shop.example/p/1", false);
+  assert.equal(img.logo, "https://shop.example/brand.png");
+  const pub = await extractBrand(`<script type="application/ld+json">{"@type":"WebPage","publisher":{"@type":"Organization","name":"Good Food","logo":{"@type":"ImageObject","url":"https://img.example/gf.png"}}}</script>`, "https://food.example/", false);
+  assert.equal(pub.name, "Good Food");
+  assert.equal(pub.logo, "https://img.example/gf.png");
+});
+
+test("brand from computed styles: buttons, then header, then theme-color, then link colour", async () => {
+  const { primaryFromComputed } = await import("../brand.js");
+  const s = (o: object) => ({ buttons: [], links: [], ...o });
+  assert.equal(primaryFromComputed(s({ buttons: [{ background: "rgb(0, 93, 171)", area: 5000 }, { background: "rgb(23, 23, 23)", area: 9000 }, { background: "rgba(255, 0, 0, 0.1)", area: 9000 }], header: "rgb(255, 102, 0)" })), "#005dab");
+  assert.equal(primaryFromComputed(s({ header: "rgb(255, 102, 0)" })), "#ff6600");
+  assert.equal(primaryFromComputed(s({ header: "rgb(255, 255, 255)" })), undefined);
+  const html = `<meta name="theme-color" content="#3776ab"><p>x</p>`;
+  assert.equal((await extractBrand(html, "https://a.example/", false, s({ links: [{ color: "rgb(0, 114, 170)", count: 9 }] }))).primary, "#3776ab");
+  assert.equal((await extractBrand("<p>x</p>", "https://a.example/", false, s({ links: [{ color: "rgb(0, 0, 238)", count: 50 }, { color: "rgb(0, 114, 170)", count: 9 }] }))).primary, "#0072aa");
+});
+
+test("a page's publisher loses to the site's own name and home-page logo", async () => {
+  const html = `<html><head><title>Wikipedia, the free encyclopedia</title><script type="application/ld+json">{"@type":"Article","publisher":{"@type":"Organization","name":"Wikimedia Foundation, Inc.","logo":{"@type":"ImageObject","url":"https://wm.example/wmf.png"}}}</script></head>
+    <body><a href="/wiki/Main_Page" class="mw-logo"><img src="/static/wordmark.svg" alt="Wikipedia"></a></body></html>`;
+  const b = await extractBrand(html, "https://wiki.example/wiki/Main_Page", false);
+  assert.equal(b.name, "Wikipedia, the free encyclopedia");
+  assert.equal(b.logo, "https://wiki.example/static/wordmark.svg");
+});
+
 test("the primary colour is the buttons' colour, not the most used one", async () => {
   const many = Array.from({ length: 20 }, () => `<span style="color:#e11d48">x</span>`).join("");
   const html = `<html><head><title>Acme</title><style>

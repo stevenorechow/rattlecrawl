@@ -16,7 +16,7 @@ async function worker() {
       const d = await scrape(url, { formats, onlyMainContent: true, timeout: 60000 });
       writeFileSync(`${dir}/rc.md`, d.markdown ?? "");
       const m = d.metadata;
-      results[tag] = { ok: !m.error, status: m.statusCode, error: m.error, finalUrl: m.url ?? m.sourceURL, engine: m.engine, rendered: m.rendered, blocked: m.blocked, unblockedBy: m.unblockedBy, source: m.source, appended: m.appended, warnings: d.warnings, chars: (d.markdown ?? "").length, ms: Date.now() - t, branding: d.branding, transcriptChars: d.video?.transcript?.length };
+      results[tag] = { ok: !m.error, status: m.statusCode, error: m.error, finalUrl: m.url ?? m.sourceURL, engine: m.engine, rendered: m.rendered, blocked: m.blocked, unblockedBy: m.unblockedBy, source: m.source, appended: m.appended, warnings: d.warning, chars: (d.markdown ?? "").length, ms: Date.now() - t, branding: d.branding, transcriptChars: d.video?.transcript?.length };
     } catch (e) {
       results[tag] = { ok: false, error: `${e.code ?? ""} ${e.message}`, ms: Date.now() - t };
     }

@@ -13,6 +13,7 @@ const { scrape } = await import("../scrape.js");
 const { crawl } = await import("../crawl.js");
 const { mapSite } = await import("../map.js");
 const { startServer } = await import("../server.js");
+const { scrapeBrand } = await import("../scrape.js");
 
 const page = (title: string, body: string) =>
   `<!doctype html><html lang="en"><head><title>${title}</title><meta name="description" content="About ${title}"></head>` +
@@ -31,6 +32,9 @@ const SITE: Record<string, [string, string]> = {
   "/data.json": ["application/json", '{"a":1}'],
   "/redirect": ["redirect", "/a"],
   "/doc.pdf": ["application/pdf", minimalPdf("Hello from a PDF")],
+  "/brand": ["text/html", `<html><head><title>Acme</title><style>.hidden{display:none} .cta{background:#c0392b;color:#fff;padding:12px 40px}</style></head>
+    <body style="margin:0"><div style="background:#0a7d55;height:60px;width:100%"><a href="/"><img class="hidden" src="/easter-egg.png"><svg width="40" height="20"><rect width="40" height="20"/></svg></a></div>
+    <main><h1>Acme</h1><button class="cta">Buy</button></main></body></html>`],
   "/spa": ["text/html", '<html><body><div id="root"></div><script>document.getElementById("root").innerHTML = "<main><h1>Built by script</h1><p>' + "Rendered text. ".repeat(5) + '</p></main>"</script></body></html>'],
 };
 
@@ -63,6 +67,10 @@ let apiBase = "";
 
 before(async () => {
   site = createServer((req, res) => {
+    // A page that never answers clients that say they are rattlecrawl.
+    if (req.url === "/tarpit" && /rattlecrawl/.test(req.headers["user-agent"] ?? "")) return;
+    if (req.url === "/challenge") return void res.writeHead(403, { "content-type": "text/html" }).end("<html><head><title>Just a moment...</title></head><body>Checking your browser</body></html>");
+    if (req.url === "/tarpit") return void res.writeHead(200, { "content-type": "text/html" }).end("<main><h1>Answered the browser</h1></main>");
     const entry = SITE[new URL(req.url ?? "/", "http://x").pathname];
     if (!entry) return void res.writeHead(404, { "content-type": "text/html" }).end("<h1>Not found</h1>");
     if (entry[0] === "redirect") return void res.writeHead(301, { location: entry[1] }).end();
@@ -196,6 +204,27 @@ test("auto render runs JavaScript pages in a browser and takes screenshots", asy
   const plain = await scrape(base + "/spa", { render: "never" });
   assert.equal(plain.metadata.rendered, false);
   assert.doesNotMatch(plain.markdown ?? "", /Built by script/);
+});
+
+test("a page that hangs for plain HTTP is retried in a browser within the time budget", async () => {
+  const { renderAvailable } = await import("../render.js");
+  if (!(await renderAvailable())) return;
+  const t = Date.now();
+  const d = await scrape(base + "/tarpit", { timeout: 12_000 });
+  assert.equal(d.metadata.rendered, true);
+  assert.match(d.markdown!, /Answered the browser/);
+  assert.match(d.warning ?? "", /timed out; retried in a browser/);
+  assert.ok(Date.now() - t < 14_000);
+  await assert.rejects(scrape(base + "/tarpit", { timeout: 3_000, render: "never" }), /timed out/);
+});
+
+test("brand reads the rendered page: button colour, visible logo; a bot check is an error", async (t) => {
+  const { renderAvailable } = await import("../render.js");
+  if (!(await renderAvailable())) return t.skip("no browser");
+  const b = await scrapeBrand(base + "/brand");
+  assert.equal(b.primary, "#c0392b");
+  assert.match(b.logo ?? "", /^data:image\/svg\+xml;base64,/);
+  await assert.rejects(scrapeBrand(base + "/challenge", { timeout: 4_000 }), /bot check/);
 });
 
 test("external extractor binary: used when it works, TypeScript fallback when it fails", async () => {

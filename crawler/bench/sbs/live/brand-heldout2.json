@@ -1,0 +1,46 @@
+{
+ "note": "Second brand held-out set, frozen 2026-12-19 before the computed-style and publisher fixes. Hosts already allowed; not used for brand work before.",
+ "sites": [
+  "https://news.ycombinator.com/",
+  "https://www.paulgraham.com/",
+  "https://docs.rs/",
+  "https://text.npr.org/",
+  "https://www.reddit.com/"
+ ],
+ "scored_2026_12_19": {
+  "method": "rattlecrawl brand with computed button styles (before the header hit-test change) vs Firecrawl branding, same day.",
+  "rows": [
+   {
+    "site": "news.ycombinator.com",
+    "rattlecrawl": "logo y18.svg, no primary",
+    "firecrawl": "logo y18.svg, #FF6600",
+    "verdict": "logo match; primary miss (fixed afterwards by finding the header by hit-testing, so this site is now development)"
+   },
+   {
+    "site": "www.paulgraham.com",
+    "rattlecrawl": "logo = favicon arc.png, #000099",
+    "firecrawl": "no logo, #FFCC33 (accent #000099)",
+    "verdict": "no ground truth; differ"
+   },
+   {
+    "site": "docs.rs",
+    "rattlecrawl": "logo = favicon, #0078e7",
+    "firecrawl": "no logo, #4D76AE (secondary #0078E7)",
+    "verdict": "differ"
+   },
+   {
+    "site": "text.npr.org",
+    "rattlecrawl": "name 'National Public Radio', no primary",
+    "firecrawl": "name 'NPR', #000000",
+    "verdict": "tie: the site has no colours"
+   },
+   {
+    "site": "www.reddit.com",
+    "rattlecrawl": "Reddit wordmark svg, #d93900",
+    "firecrawl": "refused ('not supported')",
+    "verdict": "rattlecrawl only"
+   }
+  ],
+  "totals": "Logo: agrees on HN; Firecrawl gives none for PG and docs.rs where rattlecrawl falls back to the favicon. Primary: one clear miss (HN), two disagreements without ground truth, one tie, Reddit only from rattlecrawl. Neither tool is clearly ahead on this set."
+ }
+}

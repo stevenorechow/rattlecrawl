@@ -6,16 +6,15 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { metered } from "./accounts.js";
-import { extractBrand } from "./brand.js";
 import { crawl } from "./crawl.js";
 import { engineInfo } from "./engine.js";
-import { fetchUrl } from "./fetch.js";
+
 import { cancelJob, createJob, finishJob, getJob, jobView } from "./jobs.js";
 import { mapSite } from "./map.js";
 import { extractFromUrls, research } from "./research.js";
 import { generateLlmsTxt } from "./llmstxt.js";
 import { listProfiles } from "./profiles.js";
-import { scrape, type Format, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
+import { scrape, scrapeBrand, type Format, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
 import { search, searchImages } from "./search.js";
 import { summarize } from "./llm.js";
 
@@ -419,8 +418,7 @@ export function buildMcpServer(): McpServer {
     },
     async ({ url }) => {
       try {
-        const r = await fetchUrl(url);
-        return text(await extractBrand(r.text, r.url));
+        return text(await scrapeBrand(url));
       } catch (e) {
         return failure(e);
       }

@@ -1,0 +1,58 @@
+{
+ "note": "Brand held-out sites, chosen before the home-link logo change (2026-12-19)",
+ "sites": [
+  "https://stackoverflow.com/",
+  "https://arxiv.org/",
+  "https://docs.python.org/3/",
+  "https://www.costco.com/",
+  "https://martinfowler.com/",
+  "https://en.wikipedia.org/wiki/Main_Page"
+ ],
+ "scored_2026_12_19": {
+  "method": "rattlecrawl brand (code at the home-link logo change, before the fixes that followed) vs Firecrawl branding format, same day. Logo: same asset. Primary: within ~10 per channel of Firecrawl's, or the site's documented brand colour.",
+  "rows": [
+   {
+    "site": "stackoverflow.com",
+    "logo": "fail (Cloudflare 403 page branded as 'Just a moment...')",
+    "primary": "fail (none)",
+    "firecrawl": "#1B75D0, svg wordmark"
+   },
+   {
+    "site": "arxiv.org",
+    "logo": "match",
+    "primary": "miss (#1777bc vs #AA142D; arXiv red)",
+    "firecrawl": "#AA142D"
+   },
+   {
+    "site": "docs.python.org",
+    "logo": "match",
+    "primary": "match (#3776ab vs #3B77A8)",
+    "firecrawl": "#3B77A8"
+   },
+   {
+    "site": "www.costco.com",
+    "logo": "match",
+    "primary": "miss (#9ec1df vs #005DAB)",
+    "firecrawl": "#005DAB"
+   },
+   {
+    "site": "martinfowler.com",
+    "logo": "match",
+    "primary": "miss (#9ca9f3 vs #EF5BA1)",
+    "firecrawl": "#EF5BA1"
+   },
+   {
+    "site": "en.wikipedia.org",
+    "logo": "miss (Wikimedia publisher logo, name 'Wikimedia Foundation, Inc.')",
+    "primary": "match (#3366cc)",
+    "firecrawl": "#3366CC, Wikipedia wordmark"
+   }
+  ],
+  "totals": {
+   "logo": "4/6",
+   "primary": "2/6",
+   "firecrawl": "6/6 plausible logos and primaries"
+  },
+  "status": "These six are now a development set: fixes after this point were made looking at them."
+ }
+}

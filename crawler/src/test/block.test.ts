@@ -20,6 +20,7 @@ test("detectBlock recognises common bot checks and leaves ordinary pages alone",
   assert.equal(detectBlock(403, {}, cf)?.vendor, "cloudflare");
   assert.equal(detectBlock(200, { "cf-mitigated": "challenge" }, "<html></html>")?.vendor, "cloudflare");
   assert.equal(detectBlock(403, {}, '<script src="https://geo.captcha-delivery.com/captcha/"></script>')?.vendor, "datadome");
+  assert.equal(detectBlock(403, { server: "cloudflare" }, '<p>Ray ID: 1</p><script src="https://ct.captcha-delivery.com/c.js"></script>')?.vendor, "datadome");
   assert.equal(detectBlock(403, {}, '<div id="px-captcha"></div>')?.vendor, "perimeterx");
   assert.equal(detectBlock(200, {}, "<p>Request unsuccessful. Incapsula incident ID: 123</p>")?.vendor, "imperva");
   assert.equal(detectBlock(403, { server: "AkamaiGHost" }, "<h1>Access Denied</h1>")?.vendor, "akamai");
