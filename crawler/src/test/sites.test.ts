@@ -154,3 +154,15 @@ test("scrape of a Reddit thread uses the JSON endpoint", async () => {
   assert.equal(doc.metadata.title, "How to scrape comments?");
   assert.match(doc.markdown ?? "", /Or Crawlee\./);
 });
+
+test("the page's <h1> is restored when main-content extraction left it out", async () => {
+  const { restoreTitle } = await import("../enrich.js");
+  const html = `<h1 class="q"><a href="/q/1">How do I undo a commit?</a></h1><div id="body"><p>Body</p></div>`;
+  assert.equal(restoreTitle(html, "Body\n"), "# How do I undo a commit?\n\nBody\n");
+  assert.equal(restoreTitle(html, "# Other\n\nBody\n"), null);
+  assert.equal(restoreTitle(html, "Body\n\n# An answer's heading\n"), "# How do I undo a commit?\n\nBody\n\n# An answer's heading\n");
+  assert.equal(restoreTitle(html, "Intro: **How do I undo a commit?**\n"), null);
+  assert.equal(restoreTitle("<p>no heading</p>", "x"), null);
+  const modal = `<title>How do I undo a commit? - Q&amp;A</title><h1 class="modal">Join the site</h1>${html}`;
+  assert.equal(restoreTitle(modal, "Body\n"), "# How do I undo a commit?\n\nBody\n");
+});

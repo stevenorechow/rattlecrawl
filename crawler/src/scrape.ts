@@ -14,7 +14,7 @@ import { extractEmails, extractPhoneNumbers, filterTags, parseWithRules, removeB
 import { officeKind, officeToMarkdown } from "./office.js";
 import { checkProfileName, loadProfile, saveProfile, type ProfileOption } from "./profiles.js";
 import { render, renderAvailable, type Action, type NetworkCapture } from "./render.js";
-import { captionsToText, enrichPage, pickCaptions, type ProductInfo, type VideoInfo } from "./enrich.js";
+import { captionsToText, enrichPage, pickCaptions, restoreTitle, type ProductInfo, type VideoInfo } from "./enrich.js";
 import { redditThread } from "./sites.js";
 
 export type Format =
@@ -82,11 +82,12 @@ export interface ScrapeMetadata {
   /** Set when the content came from the site's own data endpoint rather than its HTML; the extractor did not run. */
   source?: "reddit-json";
   /**
-   * Sections appended to the Markdown by TypeScript after the extractor ran
-   * (from JSON-LD or the site's player data). They are outside the proof that
-   * covers the extractor.
+   * Sections added to the Markdown by TypeScript after the extractor ran: the
+   * page's <h1> when main-content extraction left it out, and data from JSON-LD
+   * or the site's player data. They are outside the proof that covers the
+   * extractor.
    */
-  appended?: ("product" | "video" | "transcript")[];
+  appended?: ("title" | "product" | "video" | "transcript")[];
 }
 
 export interface ScrapeDocument {
@@ -296,6 +297,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   let markdown: string;
   let product: ProductInfo | undefined;
   let video: ScrapeDocument["video"];
+  let addedTitle = false;
   let engine: Engine | "none" = "none";
   let extractMs = 0;
   let fallbackReason: string | undefined;
@@ -313,7 +315,9 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
         warnings.push(`browser render failed: ${(e as Error).message}`);
       }
     }
-    const en = enrichPage(html, finalUrl, ex.markdown);
+    const titled = mainOnly && !opts.includeTags?.length ? restoreTitle(html, ex.markdown) : null;
+    if (titled) addedTitle = true;
+    const en = enrichPage(html, finalUrl, titled ?? ex.markdown);
     markdown = en.markdown;
     product = en.product;
     video = en.video;
@@ -380,7 +384,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
       fallbackReason,
       ...(blocked ? { blocked } : {}),
       ...(unblockedBy ? { unblockedBy } : {}),
-      ...(product || video ? { appended: [...(product ? ["product" as const] : []), ...(video ? ["video" as const] : []), ...(video?.transcript ? ["transcript" as const] : [])] } : {}),
+      ...(product || video || addedTitle ? { appended: [...(addedTitle ? ["title" as const] : []), ...(product ? ["product" as const] : []), ...(video ? ["video" as const] : []), ...(video?.transcript ? ["transcript" as const] : [])] } : {}),
     },
   };
   if (status >= 400) doc.metadata.error = `HTTP ${status}`;

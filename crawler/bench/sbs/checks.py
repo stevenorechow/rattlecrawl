@@ -5,7 +5,8 @@ the main-content Markdown (noise). Facts were taken from the page's raw HTML;
 check_sources() confirms every "must" string occurs in it, so no check asks for
 something the page did not contain.
 
-    python3 -I checks.py SBS_DIR     # scores fc.md, wc.md, rc.md per page
+    python3 -I checks.py SBS_DIR                 # scores fc.md, wc.md, rc.md per page
+    python3 -I checks.py SBS_DIR checks.json     # the same, with checks read from a file
 """
 import html as htmlmod
 import json
@@ -142,4 +143,7 @@ def main(d):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2:
+        with open(sys.argv[2], encoding="utf-8") as f:
+            CHECKS = json.load(f)
     main(sys.argv[1])

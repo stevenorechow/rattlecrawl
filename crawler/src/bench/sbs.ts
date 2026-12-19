@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { extractMeta, extractImages } from "../meta.js";
 import { toMarkdown } from "../extract.js";
 import { extractBrand } from "../brand.js";
-import { enrichPage } from "../enrich.js";
+import { enrichPage, restoreTitle } from "../enrich.js";
 
 const dir = process.argv[2];
 if (!dir) throw new Error("usage: sbs DIR");
@@ -25,7 +25,7 @@ for (const tag of readdirSync(dir).sort()) {
   const meta = extractMeta(html, url);
   const t = performance.now();
   const ex = await toMarkdown(html, meta.base, true);
-  const enriched = enrichPage(html, url, ex.markdown);
+  const enriched = enrichPage(html, url, restoreTitle(html, ex.markdown) ?? ex.markdown);
   const ms = performance.now() - t;
   const brand = tag === "stripe" ? await extractBrand(html, url, false) : undefined;
   writeFileSync(join(dir, tag, "rc.md"), enriched.markdown);
