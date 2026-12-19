@@ -1,0 +1,348 @@
+{
+ "dev/github": {
+  "ok": false,
+  "status": 403,
+  "error": "HTTP 403",
+  "finalUrl": "https://github.com/microsoft/playwright",
+  "engine": "none",
+  "rendered": false,
+  "chars": 749,
+  "ms": 649
+ },
+ "dev/arxiv": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://arxiv.org/abs/1706.03762",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 7417,
+  "ms": 709
+ },
+ "dev/pydocs": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://docs.python.org/3/tutorial/classes.html",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 38675,
+  "ms": 748
+ },
+ "dev/pg": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://www.paulgraham.com/greatwork.html",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 67303,
+  "ms": 829
+ },
+ "dev/costco": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://www.costco.com/gaming-laptops.html",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 2019,
+  "ms": 850
+ },
+ "dev/npr": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://text.npr.org/",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 2352,
+  "ms": 858
+ },
+ "dev/hn": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://news.ycombinator.com/",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 12394,
+  "ms": 879
+ },
+ "heldout/costcoprod": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://www.costco.com/p/-/kitchenaid-6-quart-bowl-lift-stand-mixer/4201020030",
+  "engine": "rattle",
+  "rendered": false,
+  "appended": [
+   "product"
+  ],
+  "chars": 3261,
+  "ms": 133
+ },
+ "dev/react": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://react.dev/learn",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 16646,
+  "ms": 389
+ },
+ "dev/wiki": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://en.wikipedia.org/wiki/Web_scraping",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 45513,
+  "ms": 342
+ },
+ "heldout/blog": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://martinfowler.com/articles/microservices.html",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 50304,
+  "ms": 377
+ },
+ "heldout/arxivpdf": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://arxiv.org/pdf/1706.03762",
+  "engine": "none",
+  "rendered": false,
+  "chars": 39791,
+  "ms": 817
+ },
+ "heldout/mdn": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/flatMap",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 10470,
+  "ms": 393
+ },
+ "heldout/recipe": {
+  "ok": false,
+  "status": 402,
+  "error": "HTTP 402",
+  "finalUrl": "https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 439,
+  "ms": 2184
+ },
+ "heldout/shopify": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://www.allbirds.com/products/mens-wool-runner-nz-natural-black-blizzard",
+  "engine": "rattle",
+  "rendered": false,
+  "appended": [
+   "product"
+  ],
+  "chars": 11361,
+  "ms": 592
+ },
+ "heldout/docsrs": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://docs.rs/anyhow/latest/anyhow/",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 5484,
+  "ms": 6170
+ },
+ "dev/reddit": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://www.reddit.com/r/webscraping/comments/1127eb1/how_to_scrape_all_the_comments_and_replies_to/?solution=fed823fec77cee20fed823fec77cee20&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c331891f5a23cadc033a6358d0107d66cff4&jsc_orig_r=",
+  "engine": "rattle",
+  "rendered": true,
+  "chars": 5672,
+  "ms": 10688
+ },
+ "heldout/wikiother": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://en.wikipedia.org/wiki/Marie_Curie",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 160072,
+  "ms": 1884
+ },
+ "heldout/recipe2": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://www.bbcgoodfood.com/recipes/brilliant-banana-loaf",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 5627,
+  "ms": 478
+ },
+ "dev/stripe": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://stripe.com/",
+  "engine": "rattle",
+  "rendered": false,
+  "chars": 16916,
+  "ms": 14385,
+  "branding": {
+   "name": "Stripe",
+   "description": "Stripe is a financial services platform that helps all types of businesses accept payments, build flexible billing models, and manage money movement.",
+   "favicon": "https://images.stripeassets.com/fzn2n1nzq965/1hgcBNd12BfT9VLgbId7By/01d91920114b124fb4cf6d448f9f06eb/favicon.svg",
+   "ogImage": "https://b.stripecdn.com/mkt-ssr-statics/assets/stripe-c6inukeo.jpg",
+   "colors": [
+    {
+     "value": "#635bff",
+     "count": 9
+    },
+    {
+     "value": "#533afd",
+     "count": 8
+    },
+    {
+     "value": "#ffd601",
+     "count": 8
+    },
+    {
+     "value": "#ee30fb",
+     "count": 8
+    },
+    {
+     "value": "#d563fb",
+     "count": 6
+    },
+    {
+     "value": "#4285f4",
+     "count": 5
+    },
+    {
+     "value": "#002253",
+     "count": 5
+    },
+    {
+     "value": "#ff9940",
+     "count": 5
+    }
+   ],
+   "fonts": [
+    {
+     "family": "sohne-var",
+     "count": 3
+    },
+    {
+     "family": "SourceCodePro",
+     "count": 1
+    },
+    {
+     "family": "-apple-system",
+     "count": 1
+    }
+   ],
+   "socials": [
+    "https://github.com/stripe",
+    "https://www.youtube.com/watch?v=eMSqlQMk480"
+   ],
+   "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSIyNSIgZmlsbD0iIzAzMTMyMyIgdmlld0JveD0iMCAwIDYwIDI1IiBhcmlhLWxhYmVsPSJTdHJpcGUgbG9nbyI+PHBhdGggZmlsbD0idmFyKC0taGRzLWNvbG9yLXRleHQtc29saWQpIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01OS42NDQ0IDE0LjI4MTNoLTguMDYyYy4xODQzIDEuOTI5NiAxLjU5ODMgMi41NDc2IDMuMjAzMiAyLjU0NzYgMS42MzUyIDAgMi45NTM0LS4zNjU2IDQuMDQ1My0uOTUwNnYzLjMxNzljLTEuMTE4Ni43MTE1LTIuNTk2NCAxLjEwNjgtNC41NjQ1IDEuMTA2OC00LjAxMSAwLTYuODIxOC0yLjUxMjItNi44MjE4LTcuNDc4MyAwLTQuMTk0NDEgMi4zODM3LTcuNTI1MDkgNi4zMDE3LTcuNTI1MDkgMy45MTIgMCA1Ljk1MzcgMy4yODAzOCA1Ljk1MzcgNy40OTgxOSAwIC4zOTgyLS4wMzcyIDEuMjYxLS4wNTU2IDEuNDgzNVptLTUuOTI0MS01LjYyNDA3Yy0xLjAyOTQgMC0yLjE3MzkuNzI4MTItMi4xNzM5IDIuNTgzODdoNC4yNTczYzAtMS44NTM2Mi0xLjA3MjEtMi41ODM4Ny0yLjA4MzQtMi41ODM4N1pNNDAuOTU0NyAyMC4zMDNjLTEuNDQxMSAwLTIuMzIyLS42MDg3LTIuOTEzMy0xLjA0MTdsLS4wMDg4IDQuNjI3MS00LjExODEuODc1NS0uMDAxNC0xOS4xOTA1M2gzLjc1NDNsLjA4NjQgMS4wMTc4NGMuNjAzNS0uNTI5MTQgMS42MTE0LTEuMjkxNTcgMy4yMjU2LTEuMjkxNjIgMi44OTI1IDAgNS42MTYyIDIuNjA1MiA1LjYxNjIgNy4zOTk3MSAwIDUuMjMyNy0yLjY5NDggNy42MDM3LTUuNjQwOSA3LjYwMzdabS0uOTU5LTExLjM1NTczYy0uOTQ1MyAwLTEuNTM3Ni4zNDU1OS0xLjk2NjkuODE1ODZsLjAyNDUgNi4xMTk2N2MuMzk5Ny40MzMuOTc2My43ODEzIDEuOTQyNC43ODEzIDEuNTIzMSAwIDIuNTQzNy0xLjY1NzUgMi41NDM3LTMuODc0NSAwLTIuMTU0NC0xLjAzNy0zLjg0MjMzLTIuNTQzNy0zLjg0MjMzWm0tMTEuNzYwMi0zLjM3MzloNC4xMzQxVjIwLjAwODhoLTQuMTM0MVY1LjU3MzM3Wm0wLTQuNjk0Njk5TDMyLjM2OTYgMHYzLjM1ODIxbC00LjEzNDEuODc4NjhWLjg3ODY3MVpNMjMuOTE5OCAxMC4yMjIzdjkuNzg2MWgtNC4xMTU2VjUuNTcyOTZoMy42ODY3bC4xMzE3IDEuMjE3NTFjMS4wMDM1LTEuNzcyMiAzLjA3MjItMS40MTMyMSAzLjYyMDktMS4yMTU5NHYzLjc4NTI0Yy0uNTI0Mi0uMTY5MDgtMi4yODk0LS40Mjc3OS0zLjMyMzcuODYyNTNabS04LjU1MjUgNC43MjIxYzAgMi40Mjc1IDIuNTk4OCAxLjY3MTkgMy4xMjYzIDEuNDYwOXYzLjM1MjJjLS41NDkyLjMwMTMtMS41NDM3LjU0NTgtMi44OTAxLjU0NTgtMi40NDQxIDAtNC4yNzczLTEuNzk5OS00LjI3NzMtNC4yMzc5bC4wMTczLTEzLjE3NjU4IDQuMDIwNi0uODU0NjQuMDAzMiAzLjUzOTVoMy4xMjc4VjkuMDg1N2gtMy4xMjc4djUuODU4OC0uMDAwMVptLTQuOTA2OS43MDI2YzAgMi45NjQ1LTIuMzEwNTEgNC42NTYyLTUuNzM0NjQgNC42NTYyLTEuNDE5NTggMC0yLjkyMjg5LS4yNzYxLTQuNDUzOTM1LS45MzQ3di0zLjkzMTljMS4zODIwODUuNzUxNiAzLjA5MzcwNSAxLjMxNSA0LjQ1Nzc1NSAxLjMxNS45MTg2NCAwIDEuNTMxMDYtLjI0NTkgMS41MzEwNi0xLjAwNjlDNi4yNjA2NCAxMy43Nzg2IDAgMTQuNTE5MiAwIDkuOTU5OTUgMCA3LjA0NDU3IDIuMjc2MjIgNS4yOTk4IDUuNjE2NTUgNS4yOTk4YzEuMzY0MDQgMCAyLjcyODA2LjIwOTM0IDQuMDkyMDguNzUzNTFWOS45MzE3Yy0xLjI1MjY1LS42NzYxOC0yLjg0MzMyLTEuMDU5NzktNC4wOTU4OC0xLjA1OTc5LS44NjI5NiAwLTEuNDQ3NTMuMjQ5NjUtMS40NDc1My44OTI0LjAwMDEgMS44NTMyOSA2LjI5NTE4Ljk3MjQ5IDYuMjk1MTggNS44ODI3OXYtLjAwMDFaIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiPjwvcGF0aD48L3N2Zz4=",
+   "primary": "#533afd"
+  }
+ },
+ "heldout/so": {
+  "ok": true,
+  "status": 200,
+  "finalUrl": "https://stackoverflow.com/questions/927358/how-do-i-undo-the-most-recent-local-commits-in-git",
+  "engine": "rattle",
+  "rendered": true,
+  "unblockedBy": "browser",
+  "appended": [
+   "title"
+  ],
+  "chars": 71705,
+  "ms": 18906
+ },
+ "dev/g2": {
+  "ok": false,
+  "status": 403,
+  "error": "blocked: DataDome check",
+  "finalUrl": "https://www.g2.com/products/firecrawl/reviews",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "datadome",
+   "reason": "DataDome check"
+  },
+  "warnings": "the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+  "chars": 0,
+  "ms": 24747
+ },
+ "dev/lego": {
+  "ok": false,
+  "status": 403,
+  "error": "blocked: Cloudflare challenge page",
+  "finalUrl": "https://www.lego.com/en-us/product/rayquaza-72168?age-gate=grown_up",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "cloudflare",
+   "reason": "Cloudflare challenge page"
+  },
+  "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+  "chars": 254,
+  "ms": 26642
+ },
+ "heldout/news": {
+  "ok": false,
+  "status": 403,
+  "error": "blocked: Cloudflare challenge page",
+  "finalUrl": "https://apnews.com/article/ambler-access-road-alaska-trump-inupiaq-576396b002d65700b12a063b10569e90",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "cloudflare",
+   "reason": "Cloudflare challenge page"
+  },
+  "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+  "chars": 248,
+  "ms": 26120
+ },
+ "dev/youtube": {
+  "ok": false,
+  "status": 429,
+  "error": "blocked: bot check (HTTP 429)",
+  "finalUrl": "https://www.google.com/sorry/index?continue=https://www.youtube.com/watch%3Fv%3DdQw4w9WgXcQ&q=EgSgT2pSGLGEm9kGIjB3wSSDXOaFGUr54udj8j2RMzIJAOp39-Jg9npj1PAd1I30XfhfL-FWrfVn4to3DScyAnJSWgFDYO_ut9rFlPOFxwE",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "generic",
+   "reason": "bot check (HTTP 429)"
+  },
+  "warnings": "the site served a bot check instead of the page (bot check (HTTP 429)); rattlecrawl does not solve CAPTCHAs",
+  "chars": 307,
+  "ms": 29893
+ },
+ "heldout/etsy": {
+  "ok": false,
+  "status": 403,
+  "error": "blocked: DataDome check",
+  "finalUrl": "https://www.etsy.com/listing/4487922784/handmade-pottery-mug-cermaic-tea-or",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "datadome",
+   "reason": "DataDome check"
+  },
+  "warnings": "the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+  "chars": 0,
+  "ms": 23404
+ },
+ "dev/bestbuy": {
+  "ok": false,
+  "error": " page.goto: Timeout 29999ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"https://www.bestbuy.com/site/shure-lightweight-sound-isolating-ear-bud-headphones-black/7705192.p?skuId=7705192\", waiting until \"domcontentloaded\"\u001b[22m\n",
+  "ms": 60378
+ },
+ "heldout/bbprod": {
+  "ok": false,
+  "error": " page.goto: Timeout 29999ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"https://www.bestbuy.com/site/apple-airpods-pro-2-white/6447382.p?skuId=6447382\", waiting until \"domcontentloaded\"\u001b[22m\n",
+  "ms": 60043
+ }
+}

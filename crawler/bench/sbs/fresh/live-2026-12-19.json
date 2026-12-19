@@ -1,0 +1,199 @@
+{
+ "_about": "Live fetch of the 12 fresh-set URLs through rattlecrawl own fetcher on 2026-12-19 (unrestricted sandbox network, data-centre address, no proxy), extractor binary 0003b800 (includes the post-hoc aside fix). Scored with fresh/checks3.json. Firecrawl scores are from its own fetch earlier the same day (scores-2026-12-19.json).",
+ "pages": {
+  "shop1": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Adafruit Feather nRF52 Pro with myNewt Bootloader"
+    ]
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Adafruit Feather nRF52 Pro with myNewt Bootloader"
+    ]
+   }
+  },
+  "shop2": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "JOIN OUR MAILING LIST"
+    ]
+   },
+   "firecrawl": {
+    "must": "5/6",
+    "noise": [
+     "JOIN OUR MAILING LIST"
+    ]
+   }
+  },
+  "shop3": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "news1": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Sign up to Breaking News US"
+    ]
+   },
+   "firecrawl": {
+    "must": "5/6",
+    "noise": [
+     "Will Russia attack Europe? Spy agencies on what could happen next"
+    ]
+   }
+  },
+  "news2": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Get our flagship newsletter with all the headlines you need to start the day."
+    ]
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Get our flagship newsletter with all the headlines you need to start the day."
+    ]
+   }
+  },
+  "docs1": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": []
+   },
+   "firecrawl": {
+    "must": "5/5",
+    "noise": []
+   }
+  },
+  "docs2": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": [
+     "PostgreSQL 19 Released!",
+     "Unsupported versions:",
+     "to report a documentation issue."
+    ]
+   },
+   "firecrawl": {
+    "must": "5/5",
+    "noise": [
+     "PostgreSQL 19 Released!",
+     "Unsupported versions:",
+     "to report a documentation issue."
+    ]
+   }
+  },
+  "blog": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "recipe": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "For more recipes like this subscribe to our newsletter"
+    ]
+   },
+   "firecrawl": {
+    "must": "4/6",
+    "noise": [
+     "For more recipes like this subscribe to our newsletter",
+     "Soft Oatmeal Porridge Bread"
+    ]
+   }
+  },
+  "forum": {
+   "fetched": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "rattlecrawl": null,
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "gov": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "ref": {
+   "fetched": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "rattlecrawl": null,
+   "firecrawl": {
+    "must": "5/5",
+    "noise": [
+     "Explore Britannica Premium!",
+     "The trusted destination for professionals, college students, and lifelong learners."
+    ]
+   }
+  }
+ },
+ "totals": {
+  "rattlecrawl": {
+   "fetched": "10/12",
+   "must": "58/69",
+   "must_on_fetched": "58/58"
+  },
+  "firecrawl": {
+   "fetched": "12/12",
+   "must": "65/69",
+   "must_on_same_10": "54/58"
+  }
+ }
+}
