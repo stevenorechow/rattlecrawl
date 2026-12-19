@@ -4,6 +4,7 @@
 // callers fall back to plain HTTP.
 
 import { checkTarget, normalizeUrl, USER_AGENT } from "./fetch.js";
+import { detectBlock } from "./block.js";
 
 export type Action =
   | { type: "wait"; milliseconds?: number; selector?: string }
@@ -22,6 +23,8 @@ export interface RenderOptions {
   actions?: Action[];
   mobile?: boolean;
   headers?: Record<string, string>;
+  /** Use Chromium's own user agent instead of rattlecrawl's, as a normal visitor's browser would. */
+  browserUserAgent?: boolean;
 }
 
 export interface RenderResult {
@@ -37,6 +40,15 @@ export interface RenderResult {
 type Browser = any;
 let browserPromise: Promise<Browser> | null = null;
 
+// RATTLECRAWL_PROXY, split into the parts Playwright wants.
+function browserProxy(): { server: string; username?: string; password?: string } | null {
+  const p = process.env.RATTLECRAWL_PROXY;
+  if (!p) return null;
+  const u = new URL(p);
+  const out = { server: `${u.protocol}//${u.host}`, username: decodeURIComponent(u.username) || undefined, password: decodeURIComponent(u.password) || undefined };
+  return out;
+}
+
 async function browser(): Promise<Browser> {
   if (!browserPromise) {
     browserPromise = (async () => {
@@ -48,7 +60,8 @@ async function browser(): Promise<Browser> {
         pw = createRequire(import.meta.url)("playwright");
       }
       const exe = process.env.RATTLECRAWL_CHROMIUM;
-      return pw.chromium.launch(exe ? { executablePath: exe, args: ["--no-sandbox"] } : {});
+      const proxy = browserProxy();
+      return pw.chromium.launch({ ...(exe ? { executablePath: exe, args: ["--no-sandbox"] } : {}), ...(proxy ? { proxy } : {}) });
     })();
     browserPromise.catch(() => (browserPromise = null));
   }
@@ -88,7 +101,7 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
   await checkTarget(url);
   const b = await browser();
   const context = await b.newContext({
-    userAgent: USER_AGENT,
+    ...(opts.browserUserAgent ? {} : { userAgent: USER_AGENT }),
     viewport: opts.mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
     isMobile: !!opts.mobile,
     extraHTTPHeaders: opts.headers,
@@ -105,9 +118,25 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
         await route.abort();
       }
     });
+    // The last response for the page itself: a bot check may reload the page
+    // after the first one.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let mainResponse: any = null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    page.on("response", (r: any) => {
+      if (r.request().isNavigationRequest() && r.frame() === page.mainFrame()) mainResponse = r;
+    });
     const timeout = opts.timeoutMs ?? 30_000;
     const response = await page.goto(url.href, { waitUntil: "domcontentloaded", timeout });
+    mainResponse ??= response;
     await page.waitForLoadState("networkidle", { timeout: Math.min(timeout, 10_000) }).catch(() => {});
+    // A JavaScript bot check (such as Cloudflare's "Just a moment...") runs in
+    // the page and then reloads it. Give it time to finish.
+    for (let waited = 0; waited < Math.min(timeout, 15_000); waited += 1000) {
+      const html = await page.content().catch(() => "");
+      if (!detectBlock(mainResponse?.status() ?? 200, {}, html)) break;
+      await page.waitForNavigation({ timeout: 1000, waitUntil: "domcontentloaded" }).catch(() => null);
+    }
     if (opts.waitFor) await page.waitForTimeout(opts.waitFor);
     const actionScreenshots: string[] = [];
     const actionResults: unknown[] = [];
@@ -151,7 +180,7 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
     }
     return {
       url: page.url(),
-      status: response?.status() ?? 200,
+      status: mainResponse?.status() ?? 200,
       html: await page.content(),
       screenshot,
       actionScreenshots,

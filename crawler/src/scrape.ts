@@ -1,6 +1,7 @@
 // One URL in, the formats asked for out, in the shape of Firecrawl's v1
 // scrape response so existing clients work unchanged.
 
+import { detectBlock, type BlockInfo } from "./block.js";
 import { extractBrand, type Brand } from "./brand.js";
 import { trackChange, type ChangeResult } from "./changes.js";
 import { FetchError, fetchUrl } from "./fetch.js";
@@ -47,6 +48,10 @@ export interface ScrapeMetadata {
   extractMs: number;
   fallbackReason?: string;
   error?: string;
+  /** Set when the site served a bot check or block page instead of the content. */
+  blocked?: BlockInfo;
+  /** How the page was finally obtained when the first try was blocked. */
+  unblockedBy?: "browser";
 }
 
 export interface ScrapeDocument {
@@ -108,8 +113,10 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
   let actions: ScrapeDocument["actions"];
   const warnings: string[] = [];
 
-  const doRender = async () => {
+  let resHeaders: Record<string, string> = {};
+  const doRender = async (browserUserAgent = false) => {
     const r = await render(url, {
+      browserUserAgent,
       waitFor: opts.waitFor,
       timeoutMs: opts.timeout,
       screenshot: formats.has("screenshot") || formats.has("screenshot@fullPage"),
@@ -133,11 +140,26 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
     const res = await fetchUrl(url, { timeoutMs: opts.timeout, headers: opts.headers });
     html = res.text;
     bytes = res.bytes;
+    resHeaders = res.headers;
     finalUrl = res.url;
     status = res.status;
     contentType = res.contentType || "text/html";
     if (res.truncated) warnings.push("response truncated at 10 MB");
   }
+
+  let blocked = /html/i.test(contentType) || /^\s*</.test(html.slice(0, 200)) ? detectBlock(status, resHeaders, html) : null;
+  let unblockedBy: ScrapeMetadata["unblockedBy"];
+  if (blocked && !rendered && opts.render !== "never" && (await renderAvailable())) {
+    try {
+      await doRender(true);
+      bytes = undefined;
+      blocked = detectBlock(status, {}, html);
+      if (!blocked) unblockedBy = "browser";
+    } catch (e) {
+      warnings.push(`browser retry after a bot check failed: ${(e as Error).message}`);
+    }
+  }
+  if (blocked) warnings.push(`the site served a bot check instead of the page (${blocked.reason}); rattlecrawl does not solve CAPTCHAs`);
 
   const office = !rendered && bytes ? officeKind(bytes, contentType) : null;
   const isPdf = !office && !rendered && !!bytes && (/application\/pdf/i.test(contentType) || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46));
@@ -208,9 +230,12 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
       engine,
       extractMs: Math.round(extractMs * 10) / 10,
       fallbackReason,
+      ...(blocked ? { blocked } : {}),
+      ...(unblockedBy ? { unblockedBy } : {}),
     },
   };
   if (status >= 400) doc.metadata.error = `HTTP ${status}`;
+  if (blocked) doc.metadata.error = `blocked: ${blocked.reason}`;
   if (formats.has("markdown")) doc.markdown = markdown;
   if (formats.has("rawHtml")) doc.rawHtml = html;
   if (formats.has("html")) doc.html = cleanHtml(html);

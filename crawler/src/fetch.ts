@@ -5,6 +5,31 @@
 
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { EnvHttpProxyAgent, ProxyAgent, fetch as undiciFetch, type Dispatcher } from "undici";
+import { retryAfterMs } from "./block.js";
+
+// Outbound proxy: RATTLECRAWL_PROXY (for example a residential proxy you
+// pay for), else the standard HTTPS_PROXY / HTTP_PROXY / NO_PROXY variables.
+let dispatcher: Dispatcher | null | undefined;
+function proxyDispatcher(): Dispatcher | null {
+  if (dispatcher === undefined) {
+    const own = process.env.RATTLECRAWL_PROXY;
+    const env = process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy;
+    dispatcher = own ? new ProxyAgent(own) : env ? new EnvHttpProxyAgent() : null;
+  }
+  return dispatcher;
+}
+
+export function proxyInUse(): "own" | "environment" | "none" {
+  return process.env.RATTLECRAWL_PROXY ? "own" : proxyDispatcher() ? "environment" : "none";
+}
+
+const MAX_RETRY_WAIT_MS = Number(process.env.RATTLECRAWL_MAX_RETRY_WAIT_MS ?? 10_000);
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => (clearTimeout(t), reject(signal.reason)), { once: true });
+  });
 
 export const USER_AGENT =
   process.env.RATTLECRAWL_USER_AGENT ??
@@ -16,6 +41,8 @@ export interface FetchOptions {
   maxRedirects?: number;
   headers?: Record<string, string>;
   method?: string;
+  /** Retries after HTTP 429 or 503 (honouring Retry-After) and after a dropped connection. Default 2. */
+  retries?: number;
 }
 
 export interface FetchResult {
@@ -27,6 +54,7 @@ export interface FetchResult {
   text: string; // decoded body
   charset: string;
   truncated: boolean;
+  attempts: number;
 }
 
 export class FetchError extends Error {
@@ -151,12 +179,16 @@ export async function fetchUrl(input: string, opts: FetchOptions = {}): Promise<
   const maxBytes = opts.maxBytes ?? 10 * 1024 * 1024;
   const maxRedirects = opts.maxRedirects ?? 10;
   const signal = AbortSignal.timeout(timeoutMs);
+  const retries = opts.method && opts.method !== "GET" ? 0 : (opts.retries ?? 2);
   let url = normalizeUrl(input);
+  let attempt = 1;
   for (let hop = 0; ; hop++) {
     await checkTarget(url);
     let res: Response;
     try {
-      res = await fetch(url, {
+      const d = proxyDispatcher();
+      const doFetch = (d ? (u: URL, i: object) => undiciFetch(u, { ...i, dispatcher: d }) : fetch) as (u: URL, i: RequestInit) => Promise<Response>;
+      res = await doFetch(url, {
         method: opts.method ?? "GET",
         redirect: "manual",
         signal,
@@ -172,6 +204,12 @@ export async function fetchUrl(input: string, opts: FetchOptions = {}): Promise<
       if (err.name === "TimeoutError" || err.name === "AbortError") {
         throw new FetchError(`timed out after ${timeoutMs} ms: ${url}`, "TIMEOUT");
       }
+      if (attempt <= retries) {
+        await sleep(500 * attempt, signal).catch(() => {});
+        attempt++;
+        hop--;
+        continue;
+      }
       throw new FetchError(`fetch failed for ${url}: ${err.message}`, "NETWORK");
     }
     const location = res.headers.get("location");
@@ -181,11 +219,23 @@ export async function fetchUrl(input: string, opts: FetchOptions = {}): Promise<
       url = new URL(location, url);
       continue;
     }
+    if ((res.status === 429 || res.status === 503) && attempt <= retries) {
+      const wait = retryAfterMs(res.headers.get("retry-after") ?? undefined) ?? 1000 * 2 ** (attempt - 1);
+      if (wait <= MAX_RETRY_WAIT_MS) {
+        await res.body?.cancel();
+        await sleep(wait, signal).catch(() => {
+          throw new FetchError(`timed out after ${timeoutMs} ms: ${url}`, "TIMEOUT");
+        });
+        attempt++;
+        hop--;
+        continue;
+      }
+    }
     const headers: Record<string, string> = {};
     res.headers.forEach((v, k) => (headers[k] = v));
     const contentType = headers["content-type"] ?? "";
     const { bytes, truncated } = await readCapped(res.body, maxBytes);
     const { text, charset } = decodeBody(bytes, contentType);
-    return { url: url.href, status: res.status, headers, contentType, bytes, text, charset, truncated };
+    return { url: url.href, status: res.status, headers, contentType, bytes, text, charset, truncated, attempts: attempt };
   }
 }
