@@ -1,0 +1,300 @@
+{
+ "_about": "Live fetch of the 12 fresh-set URLs through rattlecrawl's own fetcher on 2026-12-19, with a proxy. macOS 27.0 (Darwin 27.0.0, arm64), Node 23.6.0, Playwright Chromium headless shell 153. Extractor engine: typescript (the committed Rattle binary is x86-64 Linux and cannot run here). RATTLECRAWL_PROXY set (HTTP proxy, rotating exits); the baselines ran in a cloud sandbox from a data-centre address with no proxy. Scored with fresh/checks3.json. Firecrawl's scores are the committed ones from its own fetch earlier the same day (scores-2026-12-19.json); its Markdown was not on this machine. No page text is stored here.",
+ "pages": {
+  "shop1": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 20300,
+   "ms": 2082,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Adafruit Feather nRF52 Pro with myNewt Bootloader"
+    ]
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Adafruit Feather nRF52 Pro with myNewt Bootloader"
+    ]
+   }
+  },
+  "shop2": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 4292,
+   "ms": 2017,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "JOIN OUR MAILING LIST"
+    ]
+   },
+   "firecrawl": {
+    "must": "5/6",
+    "noise": [
+     "JOIN OUR MAILING LIST"
+    ]
+   }
+  },
+  "shop3": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 14099,
+   "ms": 2300,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "news1": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 5141,
+   "ms": 1889,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Sign up to Breaking News US"
+    ]
+   },
+   "firecrawl": {
+    "must": "5/6",
+    "noise": [
+     "Will Russia attack Europe? Spy agencies on what could happen next"
+    ]
+   }
+  },
+  "news2": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7794,
+   "ms": 2542,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Get our flagship newsletter with all the headlines you need to start the day."
+    ]
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Get our flagship newsletter with all the headlines you need to start the day."
+    ]
+   }
+  },
+  "docs1": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 33610,
+   "ms": 2092,
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": []
+   },
+   "firecrawl": {
+    "must": "5/5",
+    "noise": []
+   }
+  },
+  "docs2": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 10579,
+   "ms": 2769,
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": [
+     "PostgreSQL 19 Released!",
+     "Unsupported versions:",
+     "to report a documentation issue."
+    ]
+   },
+   "firecrawl": {
+    "must": "5/5",
+    "noise": [
+     "PostgreSQL 19 Released!",
+     "Unsupported versions:",
+     "to report a documentation issue."
+    ]
+   }
+  },
+  "blog": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 21680,
+   "ms": 2307,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "recipe": {
+   "fetched": true,
+   "status": 200,
+   "error": null,
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7612,
+   "ms": 2110,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "For more recipes like this subscribe to our newsletter"
+    ]
+   },
+   "firecrawl": {
+    "must": "4/6",
+    "noise": [
+     "For more recipes like this subscribe to our newsletter",
+     "Soft Oatmeal Porridge Bread"
+    ]
+   }
+  },
+  "forum": {
+   "fetched": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "engine": "typescript",
+   "rendered": true,
+   "chars": 325,
+   "ms": 22611,
+   "rattlecrawl": null,
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "finalUrl": "https://forums.raspberrypi.com/viewtopic.php?t=372596",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare challenge page"
+    },
+    "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+    "chars": 284,
+    "ms": 17915
+   },
+   "cause": "Cloudflare challenge, not passed in the browser"
+  },
+  "gov": {
+   "fetched": false,
+   "status": null,
+   "error": "NETWORK fetch failed for https://www.gov.uk/national-minimum-wage-rates: fetch failed",
+   "engine": null,
+   "rendered": null,
+   "chars": null,
+   "ms": 2599,
+   "rattlecrawl": null,
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "retry": {
+    "ok": false,
+    "error": "NETWORK fetch failed for https://www.gov.uk/national-minimum-wage-rates: fetch failed",
+    "ms": 2814
+   },
+   "cause": "the proxy refused the tunnel to www.gov.uk (HTTP 403 to CONNECT): the proxy provider blocks this host. Fetched without the proxy in the baseline."
+  },
+  "ref": {
+   "fetched": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "engine": "typescript",
+   "rendered": true,
+   "chars": 272,
+   "ms": 26347,
+   "rattlecrawl": null,
+   "firecrawl": {
+    "must": "5/5",
+    "noise": [
+     "Explore Britannica Premium!",
+     "The trusted destination for professionals, college students, and lifelong learners."
+    ]
+   },
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "finalUrl": "https://www.britannica.com/biography/Marie-Curie",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare challenge page"
+    },
+    "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+    "chars": 272,
+    "ms": 27270
+   },
+   "cause": "Cloudflare challenge, not passed in the browser"
+  }
+ },
+ "totals": {
+  "rattlecrawl": {
+   "fetched_first_attempt": "9/12",
+   "fetched_after_retry": "9/12",
+   "must": "52/69",
+   "must_on_fetched": "52/52",
+   "noise_on_fetched": 8
+  },
+  "firecrawl": {
+   "fetched": "12/12",
+   "must": "65/69",
+   "must_on_same_9": "48/52",
+   "noise_on_same_9": 9
+  },
+  "baseline_no_proxy_cloud": {
+   "fetched": "10/12",
+   "must_on_fetched": "58/58"
+  }
+ },
+ "traffic": {
+  "plain_fetch_bytes_through_proxy": {
+   "read": 562630,
+   "written": 30744
+  },
+  "machine_interface_bytes_during_run": {
+   "in": 7574879,
+   "out": 1791911
+  },
+  "note": "plain_fetch is exact for requests Node made itself (TLS overhead included); it does not see the browser's traffic. machine_interface is everything this Mac sent and received on its network interface while the run was going, other programs included, so the proxy traffic lies between the two."
+ }
+}
