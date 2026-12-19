@@ -280,6 +280,13 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   let unblockedBy: ScrapeMetadata["unblockedBy"];
   // One try at the page by the current route: plain HTTP, then the headless
   // browser if a bot check answered, then the full browser if that is on.
+  // One budget for the whole scrape, however many steps it takes. A step is
+  // skipped, with a warning, when too little of it is left.
+  const budget = opts.timeout ?? 30_000;
+  const scrapeDeadline = Date.now() + budget;
+  let attemptDeadline = scrapeDeadline;
+  const left = () => attemptDeadline - Date.now();
+  const MIN_STEP_MS = 3_000;
   const attempt = async (): Promise<void> => {
     html = "";
     finalUrl = url;
@@ -291,23 +298,21 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
     resHeaders = {};
     unblockedBy = undefined;
     if (wantsBrowser && opts.render !== "never") {
-      await doRender();
+      await doRender(false, Math.max(5_000, left()));
     } else {
       // With a browser available, plain HTTP gets half the time budget: some
       // sites hold connections from non-browser clients open without answering,
       // and the browser then gets the rest.
-      const budget = opts.timeout ?? 30_000;
       const browserOk = opts.render !== "never" && (await browserInstalled());
-      const started = Date.now();
       let res: Awaited<ReturnType<typeof fetchUrl>> | null = null;
       try {
-        res = await fetchUrl(url, { timeoutMs: browserOk ? Math.max(5_000, Math.floor(budget / 2)) : budget, headers, via });
+        res = await fetchUrl(url, { timeoutMs: Math.max(5_000, browserOk ? Math.floor(left() / 2) : left()), headers, via });
       } catch (e) {
         // Only a timeout: a refused connection or a DNS failure would fail in
         // the browser too.
         if (!(browserOk && e instanceof FetchError && e.code === "TIMEOUT" && (await renderAvailable()))) throw e;
         warnings.push("plain HTTP timed out; retried in a browser");
-        await doRender(true, Math.max(5_000, budget - (Date.now() - started)));
+        await doRender(true, Math.max(5_000, left()));
       }
       if (res) {
         html = res.text;
@@ -322,9 +327,15 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
     }
 
     blocked = /html/i.test(contentType) || /^\s*</.test(html.slice(0, 200)) ? detectBlock(status, resHeaders, html) : null;
-    if (blocked && !rendered && opts.render !== "never" && (await renderAvailable())) {
+    const outOfTime = (step: string) => {
+      if (left() >= MIN_STEP_MS) return false;
+      warnings.push(`${step} was skipped: the timeout (${budget} ms) was nearly spent`);
+      return true;
+    };
+    if (blocked && !rendered && opts.render !== "never" && (await renderAvailable()) && !outOfTime("the browser retry after a bot check")) {
       try {
-        await doRender(true);
+        // Leave half for the full browser when that step is on.
+        await doRender(true, fullBrowserEnabled() ? Math.max(MIN_STEP_MS, Math.floor(left() / 2)) : left());
         bytes = undefined;
         blocked = detectBlock(status, {}, html);
         if (!blocked) unblockedBy = "browser";
@@ -332,9 +343,9 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
         warnings.push(`browser retry after a bot check failed: ${(e as Error).message}`);
       }
     }
-    if (blocked && opts.render !== "never" && fullBrowserEnabled()) {
+    if (blocked && opts.render !== "never" && fullBrowserEnabled() && !outOfTime("the full-browser retry")) {
       try {
-        await doRender(true, opts.timeout, true);
+        await doRender(true, left(), true);
         bytes = undefined;
         blocked = detectBlock(status, {}, html);
         if (!blocked) unblockedBy = "full-browser";
@@ -350,14 +361,20 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
     // Fallback mode: directly first. The proxy is used only when the direct
     // try met a bot check, a rate limit, a timeout or a network failure. A
     // plain refusal (401, 402, 403, 404) is the site's answer and stands.
+    // The direct try gets half the budget, so the proxy is left the rest.
     let failure: unknown;
+    attemptDeadline = Date.now() + Math.floor(budget / 2);
     try {
       await attempt();
     } catch (e) {
       if (e instanceof FetchError && e.code !== "TIMEOUT" && e.code !== "NETWORK") throw e;
       failure = e;
     }
-    if (failure || blocked || status === 429) {
+    attemptDeadline = scrapeDeadline;
+    if ((failure || blocked || status === 429) && left() < MIN_STEP_MS) {
+      if (failure) throw failure;
+      warnings.push(`the retry through the proxy was skipped: the timeout (${budget} ms) was nearly spent`);
+    } else if (failure || blocked || status === 429) {
       const direct = { html, finalUrl, status, contentType, rendered, bytes, truncated, resHeaders, blocked, unblockedBy };
       const nWarnings = warnings.length;
       via = "proxy";

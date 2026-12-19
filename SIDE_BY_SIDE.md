@@ -46,7 +46,7 @@ Run on 2026-12-19, after everything above, on a different machine. The numbers a
 - **The extractor engine was TypeScript, not the proved Rattle binary.** The committed binary runs only on x86-64 Linux. Every page that reached extraction reports `engine: typescript` (the PDF says `none`, as before; pages that failed before extraction report nothing). The two engines gave byte-identical output in the differential test. One fault found: on this Mac `rattlecrawl engine` still prints `"active": "rattle"`, although its own self-test fails to start the binary; the per-result field is the one to trust. (Fixed afterwards: the command now reports `typescript` when the binary cannot be started.)
 - **So three things changed at once:** the machine, its network and the proxy. A difference from the baseline cannot be put down to the proxy alone, and no run without the proxy was made on this machine to separate them. Only the two hosts the proxy refused (below) are certainly the proxy's doing.
 - **Proxy check first:** one request without the proxy and four through it, to an address-echo service. The proxy's exit addresses were not this machine's. Two plain fetches in one process left from the same exit; two browser renders left from two others. So three exits in four requests. Whether those exits are residential was not verified.
-- **No stealth was used:** rattlecrawl's own user agent, no fingerprint changes, no challenge solving.
+- **No stealth was used:** no fingerprint changes, no made-up user agent, no challenge solving. Plain requests carry rattlecrawl's own user agent. A browser retry after a bot check uses the browser's default user agent (for the headless build that says `HeadlessChrome`), as it did in the baseline runs.
 
 | Set | No proxy, cloud sandbox | With the proxy, on the Mac: first attempt | After one retry |
 |---|---|---|---|
@@ -98,7 +98,7 @@ Run later on 2026-12-19, on the same Mac as the proxy rerun, after its result. T
 | Full Chromium, headless | blocked | blocked | blocked | protocol error |
 | Full Chromium with a window | **passed** | blocked | blocked | protocol error |
 
-In all three the browser reported `navigator.webdriver` as true. The windowed browser's user agent is Chromium's own, without the word "Headless".
+`navigator.webdriver` was read on LEGO in both full Chromium runs and was true in each. The headless run's user agent said `HeadlessChrome`; the windowed run's is Chromium's own for that mode, without the word "Headless". That difference is probably what the check keys on, which is the point of the retry: it exists to pass checks that refuse the headless build. Whether that fits a "no stealth" rule is a judgment; it is off by default for that reason.
 
 **The two changes** (both off by default; `crawler/README.md`, "Proxies" and "Bot checks"):
 
@@ -127,11 +127,24 @@ Both are general mechanisms, but they were chosen after seeing these pages fail,
 
   On the fresh hosts, the Raspberry Pi forum's Cloudflare check passed in no browser.
 - **Proxy traffic in fallback mode:** 92 KB of plain requests over all four runs, against 4.8 MB in always mode, plus the rendered retries of the four blocked pages (not measured).
-- **Cost in time:** a page that needs the full browser took 26 to 31 s. A page that stays blocked took about 100 s, because every step is tried. Pages that need neither were unaffected (0.1 to 5 s).
+- **Proxy traffic of everything after the first proxy rerun:** about 0.4 MB of plain requests (the fallback runs, their repeats at two timeouts, and the all-proxy check below), plus browser traffic that was not measured: the blocked pages' retries in each run and four full pages in the all-proxy check. A few tens of megabytes at most. The dashboard has the exact figure.
+- **Cost in time, and a fault fixed:** in that run a page that stayed blocked took about 100 s against a 60 s timeout, because each step got a fresh budget. The whole scrape now has one deadline, shared by the steps, and a step is skipped with a warning when too little is left. Rerun after the fix: **23 of 28 and 11 of 12 again, at a 60 s timeout and at the default 30 s.** At 30 s the full-browser pages took 13 to 16 s and a page that stayed blocked ended at 27 to 30 s. Pages that need no browser were unaffected (0.1 to 5 s).
 
-**Does this hold off a home connection?** Partly tested. With every request sent through the proxy (`always` mode, so no page saw the Mac's own address) and the full browser on, LEGO, AP News, Britannica and YouTube were all fetched in one run. That is four pages on one proxy provider's exits, not a server deployment. Not tested: a Linux server with Xvfb, the Docker image's full-browser path, and running many windowed browsers at once.
+**Does this hold off a home connection?** Partly tested. With every request sent through the proxy (`always` mode, so no page saw the Mac's own address) and the full browser on, LEGO, AP News, Britannica and YouTube were all fetched in one run. That is four pages on one proxy provider's exits, not a server deployment, and the LEGO address in that check lacked the benchmark URL's `?age-gate=grown_up` parameter (the page came back the same length). Not tested: a Linux server with Xvfb, the Docker image's full-browser path, and running many windowed browsers at once.
 
-Results: `crawler/bench/sbs/live/results-2026-12-19-mac-fallback.json` and `crawler/bench/sbs/fresh/live-2026-12-19-mac-fallback.json`.
+**Blind check on 20 new hosts** (`crawler/bench/sbs/botcheck/`). The full-browser retry was chosen on the pages above, so it was tested on 20 hosts used nowhere else: well-known sites picked for being bot-protected, with the list committed before either run. Both runs were direct, with no proxy, one attempt each.
+
+| | Fetched of 20 |
+|---|---|
+| Headless browser only | 6 |
+| With the full-browser retry | 10 |
+
+- **Cloudflare:** 7 hosts blocked the headless browser. The full browser passed the check on 5 (Canva, Udemy, Upwork, Medium and Indeed) and not on 2 (Crunchbase, Glassdoor). Indeed then returned a real 404: the address was a bad guess, as were Amazon's and Target's.
+- **Other vendors:** Tripadvisor (DataDome) and Wayfair (PerimeterX) refused both.
+- **Plain refusals stand:** Home Depot and eBay answered the plain request with HTTP 403 and Realtor.com with 429. None is a recognised bot check, so rattlecrawl did not retry them in a browser.
+- **No comparison:** Firecrawl and Webclaw were not run on this set. It measures the retry, not the ranking.
+
+Results: `crawler/bench/sbs/live/results-2026-12-19-mac-fallback.json`, `crawler/bench/sbs/fresh/live-2026-12-19-mac-fallback.json` and `crawler/bench/sbs/botcheck/results-2026-12-19.json`.
 
 ## Extraction results
 

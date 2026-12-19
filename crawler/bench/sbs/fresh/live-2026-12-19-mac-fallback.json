@@ -1,5 +1,5 @@
 {
- "_about": "12 fresh-set URLs from a Mac on 2026-12-19, in two configurations. macOS 27.0 (Apple silicon), Node 23.6.0, Playwright Chromium 153, home internet connection. Extractor engine: typescript (the committed Rattle binary is x86-64 Linux and cannot run here). Scored with fresh/checks3.json; Firecrawl's scores are the committed ones (scores-2026-12-19.json). No page text is stored here.",
+ "_about": "12 fresh-set URLs from a Mac on 2026-12-19, in two configurations. macOS 27.0 (Apple silicon), Node 23.6.0, Playwright Chromium 153, home internet connection. Extractor engine: typescript (the committed Rattle binary is x86-64 Linux and cannot run here). Scored with fresh/checks3.json; Firecrawl's scores are the committed ones (scores-2026-12-19.json). No page text is stored here. The per-page rows are from the first run, before the whole scrape was given one deadline; then a page that stayed blocked took about 100 s against a 60 s timeout. The rerun totals after that fix are under totals.",
  "totals": {
   "no_proxy_headless_only": "10/12 (one attempt)",
   "direct_first_full_browser_then_proxy": {
@@ -18,6 +18,16 @@
   "earlier_runs": {
    "no_proxy_cloud_sandbox": "10/12",
    "proxy_always_same_mac": "9/12"
+  },
+  "rerun_after_one_deadline_for_the_whole_scrape": {
+   "60000_ms": {
+    "fetched": "11/12",
+    "slowest_page_ms": 60525
+   },
+   "30000_ms": {
+    "fetched": "11/12",
+    "slowest_page_ms": 30132
+   }
   }
  },
  "proxy_traffic_fallback_runs": {

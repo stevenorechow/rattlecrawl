@@ -1,0 +1,492 @@
+{
+ "_about": "Blind check of the full-browser retry. The 20 URLs (urls.json) are on hosts used in no earlier set, were chosen from general knowledge as bot-protected sites, and were committed before either run (commit 160bb53cc). Both runs were direct, with no proxy, one attempt, 60 s timeout, on 2026-12-19 from a Mac on a home connection (TypeScript engine). No page text is stored here. Three URLs were bad guesses and are real 404s (amazon, target, and indeed once past its check).",
+ "totals": {
+  "headless_only": "6/20",
+  "with_full_browser_retry": "10/20",
+  "cloudflare_blocked_in_headless": 7,
+  "of_those_check_passed_in_full_browser": 5,
+  "of_those_page_fetched": 4,
+  "datadome_and_perimeterx_passed": "0 of 2"
+ },
+ "pages": {
+  "indeed": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge or block (HTTP 403)",
+    "finalUrl": "https://www.indeed.com/career-advice/resumes-cover-letters/how-to-make-a-resume",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare challenge or block (HTTP 403)"
+    },
+    "chars": 502,
+    "ms": 17273
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 404,
+    "error": "HTTP 404",
+    "finalUrl": "https://www.indeed.com/career-advice/resumes-cover-letters/how-to-make-a-resume",
+    "engine": "typescript",
+    "rendered": true,
+    "unblockedBy": "full-browser",
+    "chars": 211,
+    "ms": 22519
+   }
+  },
+  "glassdoor": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "finalUrl": "https://www.glassdoor.com/member/profile/login?reason=bot-detection&postLoginUrl=https%3A%2F%2Fwww.glassdoor.com%2FOverview%2FWorking-at-Google-EI_IE9079.11%2C17.htm&rayid=a6c8d614ba15a14f-YVR",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare challenge page"
+    },
+    "chars": 1188,
+    "ms": 19281
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "finalUrl": "https://www.glassdoor.com/Overview/Working-at-Google-EI_IE9079.11,17.htm",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare challenge page"
+    },
+    "chars": 269,
+    "ms": 38628
+   }
+  },
+  "crunchbase": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare block (HTTP 403)",
+    "finalUrl": "https://www.crunchbase.com/organization/anthropic",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare block (HTTP 403)"
+    },
+    "chars": 741,
+    "ms": 17318
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "finalUrl": "https://www.crunchbase.com/organization/anthropic",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare challenge page"
+    },
+    "chars": 51,
+    "ms": 38420
+   }
+  },
+  "udemy": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "finalUrl": "https://www.udemy.com/course/the-complete-web-development-bootcamp/",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare challenge page"
+    },
+    "chars": 257,
+    "ms": 18587
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.udemy.com/course/the-complete-web-development-bootcamp/",
+    "engine": "typescript",
+    "rendered": true,
+    "unblockedBy": "full-browser",
+    "chars": 13560,
+    "ms": 25007
+   }
+  },
+  "medium": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare block (HTTP 403)",
+    "finalUrl": "https://medium.com/@karpathy/software-2-0-a64152b37c35",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare block (HTTP 403)"
+    },
+    "chars": 737,
+    "ms": 17191
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://karpathy.medium.com/software-2-0-a64152b37c35",
+    "engine": "typescript",
+    "rendered": true,
+    "unblockedBy": "full-browser",
+    "chars": 15877,
+    "ms": 30243
+   }
+  },
+  "superuser": {
+   "headless_only": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://superuser.com/questions/tagged/windows",
+    "engine": "typescript",
+    "rendered": true,
+    "unblockedBy": "browser",
+    "chars": 12869,
+    "ms": 3294
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://superuser.com/questions/tagged/windows",
+    "engine": "typescript",
+    "rendered": true,
+    "unblockedBy": "browser",
+    "chars": 13198,
+    "ms": 3620
+   }
+  },
+  "upwork": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare block (HTTP 403)",
+    "finalUrl": "https://www.upwork.com/resources/how-to-become-a-freelancer",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare block (HTTP 403)"
+    },
+    "chars": 737,
+    "ms": 17185
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.upwork.com/resources/how-to-become-a-freelancer",
+    "engine": "typescript",
+    "rendered": true,
+    "unblockedBy": "full-browser",
+    "chars": 19031,
+    "ms": 29858
+   }
+  },
+  "zillow": {
+   "headless_only": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.zillow.com/seattle-wa/",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 24434,
+    "ms": 1768
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.zillow.com/seattle-wa/",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 24434,
+    "ms": 878
+   }
+  },
+  "walmart": {
+   "headless_only": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.walmart.com/cp/electronics/3944",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 3337,
+    "ms": 2329
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.walmart.com/cp/electronics/3944",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 3352,
+    "ms": 838
+   }
+  },
+  "homedepot": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "HTTP 403",
+    "finalUrl": "https://www.homedepot.com/b/Tools-Power-Tools-Drills/N-5yc1vZc27f",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 198,
+    "ms": 836
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 403,
+    "error": "HTTP 403",
+    "finalUrl": "https://www.homedepot.com/b/Tools-Power-Tools-Drills/N-5yc1vZc27f",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 198,
+    "ms": 566
+   }
+  },
+  "nike": {
+   "headless_only": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.nike.com/w/mens-shoes-nik1zy7ok",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 11762,
+    "ms": 897
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.nike.com/w/mens-shoes-nik1zy7ok",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 11762,
+    "ms": 537
+   }
+  },
+  "target": {
+   "headless_only": {
+    "ok": false,
+    "status": 404,
+    "error": "HTTP 404",
+    "finalUrl": "https://www.target.com/c/laptops-computers-office-electronics/-/N-5xtf6",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 270,
+    "ms": 670
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 404,
+    "error": "HTTP 404",
+    "finalUrl": "https://www.target.com/c/laptops-computers-office-electronics/-/N-5xtf6",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 270,
+    "ms": 607
+   }
+  },
+  "ebay": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "HTTP 403",
+    "finalUrl": "https://www.ebay.com/b/Laptops-Netbooks/175672/bn_1648276",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 112,
+    "ms": 328
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 403,
+    "error": "HTTP 403",
+    "finalUrl": "https://www.ebay.com/b/Laptops-Netbooks/175672/bn_1648276",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 112,
+    "ms": 328
+   }
+  },
+  "amazon": {
+   "headless_only": {
+    "ok": false,
+    "status": 404,
+    "error": "HTTP 404",
+    "finalUrl": "https://www.amazon.com/dp/B08N5WRWNW",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 301,
+    "ms": 303
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 404,
+    "error": "HTTP 404",
+    "finalUrl": "https://www.amazon.com/dp/B08N5WRWNW",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 301,
+    "ms": 304
+   }
+  },
+  "ticketmaster": {
+   "headless_only": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.ticketmaster.com/discover/concerts",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 14038,
+    "ms": 855
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.ticketmaster.com/discover/concerts",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 14038,
+    "ms": 319
+   }
+  },
+  "wayfair": {
+   "headless_only": {
+    "ok": false,
+    "status": 429,
+    "error": "HTTP 429",
+    "finalUrl": "https://www.wayfair.com/furniture/sb0/sofas-c413892.html",
+    "engine": "typescript",
+    "rendered": true,
+    "chars": 129,
+    "ms": 19945
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 429,
+    "error": "blocked: PerimeterX (HUMAN) check",
+    "finalUrl": "https://www.wayfair.com/furniture/sb0/sofas-c413892.html",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "perimeterx",
+     "reason": "PerimeterX (HUMAN) check"
+    },
+    "chars": 129,
+    "ms": 39921
+   }
+  },
+  "openai": {
+   "headless_only": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://openai.com/research/",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 4309,
+    "ms": 548
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://openai.com/research/",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 4309,
+    "ms": 459
+   }
+  },
+  "canva": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "finalUrl": "https://www.canva.com/templates/",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare challenge page"
+    },
+    "chars": 213,
+    "ms": 19097
+   },
+   "with_full_browser_retry": {
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.canva.com/templates/",
+    "engine": "typescript",
+    "rendered": true,
+    "unblockedBy": "full-browser",
+    "chars": 51791,
+    "ms": 22369
+   }
+  },
+  "tripadvisor": {
+   "headless_only": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: DataDome check",
+    "finalUrl": "https://www.tripadvisor.com/Tourism-g60763-New_York_City_New_York-Vacations.html",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "datadome",
+     "reason": "DataDome check"
+    },
+    "chars": 0,
+    "ms": 22220
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: DataDome check",
+    "finalUrl": "https://www.tripadvisor.com/Tourism-g60763-New_York_City_New_York-Vacations.html",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "datadome",
+     "reason": "DataDome check"
+    },
+    "chars": 0,
+    "ms": 44010
+   }
+  },
+  "realtor": {
+   "headless_only": {
+    "ok": false,
+    "status": 429,
+    "error": "HTTP 429",
+    "finalUrl": "https://www.realtor.com/realestateandhomes-search/Austin_TX",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 282,
+    "ms": 3749
+   },
+   "with_full_browser_retry": {
+    "ok": false,
+    "status": 429,
+    "error": "HTTP 429",
+    "finalUrl": "https://www.realtor.com/realestateandhomes-search/Austin_TX",
+    "engine": "typescript",
+    "rendered": false,
+    "chars": 282,
+    "ms": 3615
+   }
+  }
+ }
+}

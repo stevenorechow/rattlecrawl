@@ -1,5 +1,5 @@
 {
- "_about": "28-page set from a Mac on 2026-12-19, in two configurations. macOS 27.0 (Apple silicon), Node 23.6.0, Playwright Chromium 153, home internet connection. Extractor engine: typescript (the committed Rattle binary is x86-64 Linux and cannot run here). No page text is stored here.",
+ "_about": "28-page set from a Mac on 2026-12-19, in two configurations. macOS 27.0 (Apple silicon), Node 23.6.0, Playwright Chromium 153, home internet connection. Extractor engine: typescript (the committed Rattle binary is x86-64 Linux and cannot run here). No page text is stored here. The per-page rows are from the first run, before the whole scrape was given one deadline; then a page that stayed blocked took about 100 s against a 60 s timeout. The rerun totals after that fix are under totals.",
  "totals": {
   "no_proxy_headless_only": "21/28 (one attempt)",
   "direct_first_full_browser_then_proxy": {
@@ -11,7 +11,17 @@
    "proxy_always_same_mac": "20/28"
   },
   "firecrawl": "26/28",
-  "webclaw": "22/28"
+  "webclaw": "22/28",
+  "rerun_after_one_deadline_for_the_whole_scrape": {
+   "60000_ms": {
+    "fetched": "23/28",
+    "slowest_page_ms": 65199
+   },
+   "30000_ms": {
+    "fetched": "23/28",
+    "slowest_page_ms": 27831
+   }
+  }
  },
  "configurations": {
   "no_proxy_headless_only": "RATTLECRAWL_PROXY unset; the control that separates the machine from the proxy",

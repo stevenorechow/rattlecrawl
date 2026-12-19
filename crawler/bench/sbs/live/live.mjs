@@ -13,7 +13,7 @@ async function worker() {
     mkdirSync(dir, { recursive: true });
     try {
       const formats = tag === "dev/stripe" ? ["markdown", "branding"] : ["markdown"];
-      const d = await scrape(url, { formats, onlyMainContent: true, timeout: 60000 });
+      const d = await scrape(url, { formats, onlyMainContent: true, timeout: Number(process.env.BENCH_TIMEOUT_MS ?? 60000) });
       writeFileSync(`${dir}/rc.md`, d.markdown ?? "");
       const m = d.metadata;
       results[tag] = { ok: !m.error, status: m.statusCode, error: m.error, finalUrl: m.url ?? m.sourceURL, engine: m.engine, rendered: m.rendered, blocked: m.blocked, unblockedBy: m.unblockedBy, route: m.route, source: m.source, appended: m.appended, warnings: d.warning, chars: (d.markdown ?? "").length, ms: Date.now() - t, branding: d.branding, transcriptChars: d.video?.transcript?.length };

@@ -292,12 +292,16 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
       });
     }
     const timeout = opts.timeoutMs ?? 30_000;
+    // The waits below share the one budget, so a page that never settles
+    // cannot take several times the timeout.
+    const deadline = Date.now() + timeout;
+    const left = () => Math.max(0, deadline - Date.now());
     const response = await page.goto(url.href, { waitUntil: "domcontentloaded", timeout });
     mainResponse ??= response;
-    await page.waitForLoadState("networkidle", { timeout: Math.min(timeout, 10_000) }).catch(() => {});
+    await page.waitForLoadState("networkidle", { timeout: Math.max(500, Math.min(left(), 10_000)) }).catch(() => {});
     // A JavaScript bot check (such as Cloudflare's "Just a moment...") runs in
     // the page and then reloads it. Give it time to finish.
-    for (let waited = 0; waited < Math.min(timeout, 15_000); waited += 1000) {
+    for (let waited = 0; waited < 15_000 && left() > 1000; waited += 1000) {
       const html = await page.content().catch(() => "");
       if (!detectBlock(mainResponse?.status() ?? 200, {}, html)) break;
       await page.waitForNavigation({ timeout: 1000, waitUntil: "domcontentloaded" }).catch(() => null);
