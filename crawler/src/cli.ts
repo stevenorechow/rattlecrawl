@@ -120,12 +120,14 @@ async function main(): Promise<number> {
       if (!process.env.RATTLECRAWL_API_KEY && host !== "127.0.0.1" && host !== "localhost") {
         process.stderr.write("warning: RATTLECRAWL_API_KEY is not set, so anyone who can reach this port can use it\n");
       }
+      exitOnSignal();
       return -1; // keep running
     }
     case "mcp": {
       const { StdioServerTransport } = await import("@modelcontextprotocol/sdk/server/stdio.js");
       const { buildMcpServer } = await import("./mcp.js");
       await buildMcpServer().connect(new StdioServerTransport());
+      exitOnSignal();
       return -1;
     }
     case "--version":
@@ -135,6 +137,17 @@ async function main(): Promise<number> {
   }
   process.stdout.write(HELP);
   return cmd && cmd !== "help" && cmd !== "--help" && cmd !== "-h" ? 2 : 0;
+}
+
+// Playwright installs its own SIGINT and SIGTERM handlers, which close
+// Chromium but do not end the process, so a long-running command would keep
+// serving with a closed browser. Close it and exit instead.
+function exitOnSignal(): void {
+  for (const sig of ["SIGINT", "SIGTERM"] as const) {
+    process.once(sig, () => {
+      void closeBrowser().finally(() => process.exit(0));
+    });
+  }
 }
 
 main().then(
