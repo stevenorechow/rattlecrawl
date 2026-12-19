@@ -72,6 +72,17 @@ export async function renderAvailable(): Promise<boolean> {
   }
 }
 
+/** Wraps a user script so that it evaluates to its value: an expression, or statements that may `return`. */
+export function wrapScript(src: string): string {
+  const expr = `(async () => (\n${src}\n))()`;
+  try {
+    new Function(expr);
+    return expr;
+  } catch {
+    return `(async () => {\n${src}\n})()`;
+  }
+}
+
 export async function render(input: string, opts: RenderOptions = {}): Promise<RenderResult> {
   const url = normalizeUrl(input);
   await checkTarget(url);
@@ -127,18 +138,9 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
         }
         case "executeJavascript":
           // A script may be an expression ("document.title") or statements with a return ("return n * 2"), as
-          // Firecrawl's clients send both. Try it as an expression first, then as an async function body.
-          actionResults.push(
-            await page.evaluate(async (src: string) => {
-              let run: () => unknown;
-              try {
-                run = new Function(`return (${src}\n);`) as () => unknown;
-              } catch {
-                run = new Function(`return (async () => {\n${src}\n})();`) as () => unknown;
-              }
-              return await run();
-            }, a.script),
-          );
+          // Firecrawl's clients send both. Use the expression form if it parses, else the function-body form. The
+          // choice is made here in Node, where new Function only checks syntax, so the page's CSP plays no part.
+          actionResults.push(await page.evaluate(wrapScript(a.script)));
           break;
       }
     }
