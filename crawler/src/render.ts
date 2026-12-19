@@ -5,6 +5,7 @@
 
 import { checkTarget, normalizeUrl, USER_AGENT } from "./fetch.js";
 import { detectBlock } from "./block.js";
+import type { StorageState } from "./profiles.js";
 
 export type Action =
   | { type: "wait"; milliseconds?: number; selector?: string }
@@ -13,7 +14,9 @@ export type Action =
   | { type: "press"; key: string }
   | { type: "scroll"; direction?: "up" | "down"; amount?: number }
   | { type: "screenshot"; fullPage?: boolean }
-  | { type: "executeJavascript"; script: string };
+  | { type: "executeJavascript"; script: string }
+  | { type: "scrape" }
+  | { type: "pdf"; landscape?: boolean; format?: string };
 
 export interface RenderOptions {
   waitFor?: number;
@@ -25,6 +28,30 @@ export interface RenderOptions {
   headers?: Record<string, string>;
   /** Use Chromium's own user agent instead of rattlecrawl's, as a normal visitor's browser would. */
   browserUserAgent?: boolean;
+  /** Cookies and local storage to start with (a saved profile). */
+  storageState?: StorageState;
+  /** Return the cookies and local storage at the end. */
+  returnStorageState?: boolean;
+  /** Browser locale, such as "de-DE". */
+  locale?: string;
+  /** Capture responses whose URL matches one of these globs (* matches anything). */
+  networkUrls?: string[];
+}
+
+export interface NetworkCapture {
+  url: string;
+  method: string;
+  status: number;
+  contentType: string;
+  body?: string;
+  truncated?: boolean;
+}
+
+const MAX_NETWORK_BODY = 1024 * 1024;
+const MAX_NETWORK_ENTRIES = 200;
+
+function globToRegExp(glob: string): RegExp {
+  return new RegExp("^" + glob.split("*").map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
 }
 
 export interface RenderResult {
@@ -34,6 +61,10 @@ export interface RenderResult {
   screenshot?: string; // data URL
   actionScreenshots: string[];
   actionResults: unknown[];
+  actionScrapes: { url: string; html: string }[];
+  actionPdfs: string[];
+  storageState?: StorageState;
+  network?: NetworkCapture[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -105,6 +136,8 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
     viewport: opts.mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
     isMobile: !!opts.mobile,
     extraHTTPHeaders: opts.headers,
+    ...(opts.storageState ? { storageState: opts.storageState } : {}),
+    ...(opts.locale ? { locale: opts.locale } : {}),
   });
   try {
     const page = await context.newPage();
@@ -126,6 +159,28 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
     page.on("response", (r: any) => {
       if (r.request().isNavigationRequest() && r.frame() === page.mainFrame()) mainResponse = r;
     });
+    const network: NetworkCapture[] = [];
+    const pending: Promise<void>[] = [];
+    if (opts.networkUrls?.length) {
+      const res = opts.networkUrls.slice(0, 10).map(globToRegExp);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      page.on("response", (r: any) => {
+        if (network.length >= MAX_NETWORK_ENTRIES || !res.some((re) => re.test(r.url()))) return;
+        const entry: NetworkCapture = { url: r.url(), method: r.request().method(), status: r.status(), contentType: r.headers()["content-type"] ?? "" };
+        network.push(entry);
+        if (/json|text|xml|javascript|graphql/i.test(entry.contentType)) {
+          pending.push(
+            r.body().then(
+              (b: Buffer) => {
+                entry.truncated = b.length > MAX_NETWORK_BODY;
+                entry.body = b.subarray(0, MAX_NETWORK_BODY).toString("utf8");
+              },
+              () => {},
+            ),
+          );
+        }
+      });
+    }
     const timeout = opts.timeoutMs ?? 30_000;
     const response = await page.goto(url.href, { waitUntil: "domcontentloaded", timeout });
     mainResponse ??= response;
@@ -140,6 +195,8 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
     if (opts.waitFor) await page.waitForTimeout(opts.waitFor);
     const actionScreenshots: string[] = [];
     const actionResults: unknown[] = [];
+    const actionScrapes: { url: string; html: string }[] = [];
+    const actionPdfs: string[] = [];
     for (const a of opts.actions ?? []) {
       switch (a.type) {
         case "wait":
@@ -171,6 +228,14 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
           // choice is made here in Node, where new Function only checks syntax, so the page's CSP plays no part.
           actionResults.push(await page.evaluate(wrapScript(a.script)));
           break;
+        case "scrape":
+          actionScrapes.push({ url: page.url(), html: await page.content() });
+          break;
+        case "pdf": {
+          const pdf: Buffer = await page.pdf({ landscape: !!a.landscape, format: a.format ?? "Letter", printBackground: true });
+          actionPdfs.push("data:application/pdf;base64," + pdf.toString("base64"));
+          break;
+        }
       }
     }
     let screenshot: string | undefined;
@@ -178,6 +243,7 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
       const png: Buffer = await page.screenshot({ fullPage: !!opts.fullPage });
       screenshot = "data:image/png;base64," + png.toString("base64");
     }
+    await Promise.all(pending);
     return {
       url: page.url(),
       status: mainResponse?.status() ?? 200,
@@ -185,6 +251,10 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
       screenshot,
       actionScreenshots,
       actionResults,
+      actionScrapes,
+      actionPdfs,
+      ...(opts.returnStorageState ? { storageState: (await context.storageState()) as StorageState } : {}),
+      ...(opts.networkUrls?.length ? { network } : {}),
     };
   } finally {
     await context.close();

@@ -8,15 +8,22 @@ import { FetchError, fetchUrl } from "./fetch.js";
 import { toMarkdown, type Engine } from "./extract.js";
 import { extractJson, summarize } from "./llm.js";
 import { extractImages, extractLinks, extractMeta } from "./meta.js";
+import { cacheGet, cacheKey, cachePut } from "./cache.js";
+import { extractEmails, extractPhoneNumbers, filterTags, parseWithRules, removeBase64Images, type ParseRules } from "./extras.js";
 import { officeKind, officeToMarkdown } from "./office.js";
-import { render, renderAvailable, type Action } from "./render.js";
+import { checkProfileName, loadProfile, saveProfile, type ProfileOption } from "./profiles.js";
+import { render, renderAvailable, type Action, type NetworkCapture } from "./render.js";
 
 export type Format =
   | "markdown" | "html" | "rawHtml" | "links" | "images" | "screenshot" | "screenshot@fullPage"
-  | "json" | "summary" | "changeTracking" | "branding";
+  | "json" | "summary" | "changeTracking" | "branding"
+  | "emails" | "phoneNumbers" | "parse" | "network" | "file";
+
+/** A format as Firecrawl's v2 API sends it: a name, or an object with a type and its options. */
+export type FormatInput = Format | ({ type: string } & Record<string, unknown>);
 
 export interface ScrapeOptions {
-  formats?: Format[];
+  formats?: FormatInput[];
   onlyMainContent?: boolean;
   waitFor?: number;
   timeout?: number;
@@ -27,6 +34,19 @@ export interface ScrapeOptions {
   jsonOptions?: { schema?: Record<string, unknown>; prompt?: string };
   changeTrackingOptions?: { tag?: string };
   summaryLength?: "short" | "medium" | "long";
+  /** CSS selectors to keep (only these) and to drop before conversion. */
+  includeTags?: string[];
+  excludeTags?: string[];
+  /** Languages set Accept-Language and the browser locale. A country needs a proxy there (RATTLECRAWL_PROXY). */
+  location?: { country?: string; languages?: string[] };
+  /** Accept a cached scrape up to this many milliseconds old. Default 0: always fetch. */
+  maxAge?: number;
+  storeInCache?: boolean;
+  /** Accepted for Firecrawl compatibility. The HTML converter never emits data: URLs, so they are always removed from HTML pages. */
+  removeBase64Images?: boolean;
+  parseOptions?: { rules: ParseRules };
+  networkOptions?: { urls: string[] };
+  profile?: ProfileOption;
 }
 
 export interface ScrapeMetadata {
@@ -52,6 +72,8 @@ export interface ScrapeMetadata {
   blocked?: BlockInfo;
   /** How the page was finally obtained when the first try was blocked. */
   unblockedBy?: "browser";
+  cacheState?: "hit" | "miss";
+  cachedAt?: string;
 }
 
 export interface ScrapeDocument {
@@ -61,7 +83,12 @@ export interface ScrapeDocument {
   links?: string[];
   images?: string[];
   screenshot?: string;
-  actions?: { screenshots: string[]; javascriptReturns: unknown[] };
+  actions?: { screenshots: string[]; javascriptReturns: unknown[]; scrapes: { url: string; html: string }[]; pdfs: string[] };
+  emails?: string[];
+  phoneNumbers?: string[];
+  parse?: Record<string, unknown>;
+  network?: NetworkCapture[];
+  file?: { contentType: string; size: number; base64: string };
   json?: unknown;
   summary?: string;
   changeTracking?: ChangeResult;
@@ -98,11 +125,57 @@ function looksLikeAppShell(html: string, markdown: string): boolean {
   return appRoot || needsJs || text < 40;
 }
 
-export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<ScrapeDocument> {
-  const formats = new Set<Format>(opts.formats?.length ? opts.formats : ["markdown"]);
-  const mainOnly = opts.onlyMainContent ?? true;
+// Firecrawl v2 sends formats as objects ({ type: "json", schema }); fold
+// their options into the v1 fields this module reads.
+export function normalizeOptions(input: ScrapeOptions): { opts: ScrapeOptions; formats: Set<Format> } {
+  const opts: ScrapeOptions = { ...input };
+  const formats = new Set<Format>();
+  for (const f of input.formats?.length ? input.formats : ["markdown" as const]) {
+    if (typeof f === "string") {
+      formats.add(f);
+      continue;
+    }
+    const { type, ...o } = f;
+    if (type === "screenshot") formats.add(o.fullPage ? "screenshot@fullPage" : "screenshot");
+    else formats.add(type as Format);
+    if (type === "json") opts.jsonOptions = { ...opts.jsonOptions, ...(o as ScrapeOptions["jsonOptions"]) };
+    if (type === "changeTracking") opts.changeTrackingOptions = { ...opts.changeTrackingOptions, ...(o as ScrapeOptions["changeTrackingOptions"]) };
+    if (type === "parse" && o.rules) opts.parseOptions = { rules: o.rules as ParseRules };
+    if (type === "network" && o.urls) opts.networkOptions = { urls: o.urls as string[] };
+    if (type === "summary" && o.length) opts.summaryLength = o.length as ScrapeOptions["summaryLength"];
+  }
+  if (opts.profile) checkProfileName(opts.profile.name);
+  if (formats.has("parse") && !opts.parseOptions?.rules) throw new FetchError('the "parse" format needs parseOptions.rules', "BAD_REQUEST");
+  if (formats.has("network") && !opts.networkOptions?.urls?.length) throw new FetchError('the "network" format needs networkOptions.urls', "BAD_REQUEST");
+  return { opts, formats };
+}
+
+export async function scrape(url: string, input: ScrapeOptions = {}): Promise<ScrapeDocument> {
+  const { opts, formats } = normalizeOptions(input);
+  const live = !!opts.actions?.length || formats.has("changeTracking") || !!opts.profile;
+  const { maxAge: _m, storeInCache: _s, ...keyed } = opts;
+  const key = cacheKey(url, { ...keyed, formats: [...formats].sort() });
+  if (!live && opts.maxAge && opts.maxAge > 0) {
+    const hit = cacheGet<ScrapeDocument>(key, opts.maxAge);
+    if (hit) return { ...hit.value, metadata: { ...hit.value.metadata, cacheState: "hit", cachedAt: new Date(hit.at).toISOString() } };
+  }
+  const doc = await scrapeLive(url, opts, formats);
+  if (!live && opts.storeInCache !== false && doc.metadata.statusCode < 400 && !doc.metadata.blocked) cachePut(key, doc);
+  if (opts.maxAge) doc.metadata.cacheState = "miss";
+  return doc;
+}
+
+async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>): Promise<ScrapeDocument> {
+  const mainOnly = opts.includeTags?.length ? false : (opts.onlyMainContent ?? true);
+  const profile = opts.profile ? loadProfile(opts.profile.name) : undefined;
+  if (opts.profile && !profile && !opts.profile.saveChanges) throw new FetchError(`no saved profile named "${opts.profile.name}"`, "BAD_REQUEST");
+  const languages = opts.location?.languages?.filter((l) => /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(l)) ?? [];
+  const headers = languages.length
+    ? { "accept-language": languages.map((l, i) => (i ? `${l};q=${Math.max(0.1, 1 - i * 0.1).toFixed(1)}` : l)).join(", "), ...opts.headers }
+    : opts.headers;
   const wantsBrowser =
-    opts.render === "always" || !!opts.actions?.length || formats.has("screenshot") || formats.has("screenshot@fullPage") || !!opts.mobile;
+    opts.render === "always" || !!opts.actions?.length || formats.has("screenshot") || formats.has("screenshot@fullPage") || !!opts.mobile ||
+    !!opts.profile || formats.has("network");
   let html = "";
   let finalUrl = url;
   let status = 0;
@@ -111,7 +184,10 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
   let bytes: Uint8Array | undefined;
   let screenshot: string | undefined;
   let actions: ScrapeDocument["actions"];
+  let network: NetworkCapture[] | undefined;
+  let truncated = false;
   const warnings: string[] = [];
+  if (opts.location?.country && !process.env.RATTLECRAWL_PROXY) warnings.push("location.country has no effect without a proxy in that country (RATTLECRAWL_PROXY)");
 
   let resHeaders: Record<string, string> = {};
   const doRender = async (browserUserAgent = false) => {
@@ -123,27 +199,34 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
       fullPage: formats.has("screenshot@fullPage"),
       actions: opts.actions,
       mobile: opts.mobile,
-      headers: opts.headers,
+      headers,
+      storageState: profile,
+      returnStorageState: !!opts.profile?.saveChanges,
+      locale: languages[0],
+      networkUrls: formats.has("network") ? opts.networkOptions?.urls : undefined,
     });
+    if (opts.profile?.saveChanges && r.storageState) saveProfile(opts.profile.name, r.storageState);
+    if (r.network) network = r.network;
     html = r.html;
     finalUrl = r.url;
     status = r.status;
     contentType = "text/html";
     rendered = true;
     screenshot = r.screenshot;
-    if (opts.actions?.length) actions = { screenshots: r.actionScreenshots, javascriptReturns: r.actionResults };
+    if (opts.actions?.length) actions = { screenshots: r.actionScreenshots, javascriptReturns: r.actionResults, scrapes: r.actionScrapes, pdfs: r.actionPdfs };
   };
 
   if (wantsBrowser && opts.render !== "never") {
     await doRender();
   } else {
-    const res = await fetchUrl(url, { timeoutMs: opts.timeout, headers: opts.headers });
+    const res = await fetchUrl(url, { timeoutMs: opts.timeout, headers });
     html = res.text;
     bytes = res.bytes;
     resHeaders = res.headers;
     finalUrl = res.url;
     status = res.status;
     contentType = res.contentType || "text/html";
+    truncated = res.truncated;
     if (res.truncated) warnings.push("response truncated at 10 MB");
   }
 
@@ -171,12 +254,13 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
   let docTitle: string | undefined;
   if (isHtml) {
     let meta0 = extractMeta(html, finalUrl);
-    let ex = await toMarkdown(html, meta0.base, mainOnly);
+    const tags = (h: string) => filterTags(h, opts.includeTags, opts.excludeTags);
+    let ex = await toMarkdown(tags(html), meta0.base, mainOnly);
     if (!rendered && opts.render !== "never" && status < 400 && looksLikeAppShell(html, ex.markdown) && (await renderAvailable())) {
       try {
         await doRender();
         meta0 = extractMeta(html, finalUrl);
-        ex = await toMarkdown(html, meta0.base, mainOnly);
+        ex = await toMarkdown(tags(html), meta0.base, mainOnly);
       } catch (e) {
         warnings.push(`browser render failed: ${(e as Error).message}`);
       }
@@ -186,7 +270,7 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
     extractMs = ex.ms;
     fallbackReason = ex.fallbackReason;
   } else if (office) {
-    if (warnings.length) throw new FetchError("document larger than 10 MB", "UNSUPPORTED_CONTENT", status);
+    if (truncated) throw new FetchError("document larger than 10 MB", "UNSUPPORTED_CONTENT", status);
     const t = performance.now();
     let r: ReturnType<typeof officeToMarkdown>;
     try {
@@ -198,7 +282,7 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
     docTitle = r.title;
     extractMs = performance.now() - t;
   } else if (isPdf) {
-    if (warnings.length) throw new FetchError("PDF larger than 10 MB", "UNSUPPORTED_CONTENT", status);
+    if (truncated) throw new FetchError("PDF larger than 10 MB", "UNSUPPORTED_CONTENT", status);
     const t = performance.now();
     markdown = await pdfToMarkdown(bytes!);
     extractMs = performance.now() - t;
@@ -236,9 +320,25 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
   };
   if (status >= 400) doc.metadata.error = `HTTP ${status}`;
   if (blocked) doc.metadata.error = `blocked: ${blocked.reason}`;
+  if (opts.removeBase64Images !== false) markdown = removeBase64Images(markdown);
   if (formats.has("markdown")) doc.markdown = markdown;
   if (formats.has("rawHtml")) doc.rawHtml = html;
-  if (formats.has("html")) doc.html = cleanHtml(html);
+  if (formats.has("html")) doc.html = cleanHtml(isHtml ? filterTags(html, opts.includeTags, opts.excludeTags) : html);
+  if (formats.has("emails")) doc.emails = isHtml ? extractEmails(html) : [...new Set(markdown.match(/\b[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,24}\b/g) ?? [])];
+  if (formats.has("phoneNumbers")) doc.phoneNumbers = isHtml ? extractPhoneNumbers(html) : [];
+  if (formats.has("parse") && opts.parseOptions) {
+    if (!isHtml) throw new FetchError('the "parse" format needs an HTML page', "UNSUPPORTED_CONTENT", status);
+    try {
+      doc.parse = parseWithRules(html, opts.parseOptions.rules, meta.base);
+    } catch (e) {
+      throw new FetchError(`parse rules: ${(e as Error).message}`, "BAD_REQUEST", status);
+    }
+  }
+  if (network) doc.network = network;
+  if (formats.has("file")) {
+    if (bytes && !rendered) doc.file = { contentType, size: bytes.length, base64: Buffer.from(bytes).toString("base64") };
+    else warnings.push("the file format is not available for pages rendered in the browser");
+  }
   if (formats.has("links")) doc.links = isHtml ? extractLinks(html, meta.base).map((l) => l.url) : [];
   if (formats.has("images")) doc.images = isHtml ? extractImages(html, meta.base) : [];
   if (screenshot) doc.screenshot = screenshot;

@@ -3,6 +3,7 @@
 // If RATTLECRAWL_API_KEY is set, every route except /health needs
 // `Authorization: Bearer <key>`.
 
+import { checkProfileName, deleteProfile, listProfiles } from "./profiles.js";
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -51,7 +52,7 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 function statusFor(e: unknown): number {
   if (e instanceof HttpError) return e.status;
   if (e instanceof FetchError) {
-    return { BAD_URL: 400, PRIVATE_ADDRESS: 403, TIMEOUT: 504, UNSUPPORTED_CONTENT: 415 }[e.code] ?? 502;
+    return { BAD_URL: 400, BAD_REQUEST: 400, PRIVATE_ADDRESS: 403, TIMEOUT: 504, UNSUPPORTED_CONTENT: 415 }[e.code] ?? 502;
   }
   if (e instanceof LlmError) return e.code === "REFUSAL" ? 422 : 502;
   const status = (e as { status?: number }).status;
@@ -217,6 +218,11 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   } else if (method === "POST" && p === "/brand") {
     const r = await fetchUrl(requireString(body, "url"));
     send(res, 200, { success: true, data: await extractBrand(r.text, r.url) });
+  } else if (method === "GET" && p === "/profiles") {
+    send(res, 200, { success: true, data: listProfiles() });
+  } else if (method === "DELETE" && /^\/profiles\/[\w.-]+$/.test(p)) {
+    const ok = deleteProfile(checkProfileName(p.split("/").pop()));
+    send(res, ok ? 200 : 404, { success: ok });
   } else if (method === "GET" && p === "/engine") {
     send(res, 200, { success: true, data: await engineInfo() });
   } else {
