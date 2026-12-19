@@ -12,6 +12,10 @@ export interface Brand {
   favicon?: string;
   ogImage?: string;
   themeColor?: string;
+  // The colour of the site's buttons and calls to action, or of a CSS
+  // variable named primary, brand or accent; else the theme colour; else the
+  // most used colour.
+  primary?: string;
   colors: { value: string; count: number }[];
   fonts: { family: string; count: number }[];
   socials: string[];
@@ -53,6 +57,26 @@ function inlineLogo(html: string, name: string | undefined): string | undefined 
     return "data:image/svg+xml;base64," + Buffer.from(html.slice(m.index!, end + 6)).toString("base64");
   }
   return undefined;
+}
+
+// Background colours of button-like rules, and colours of custom properties
+// named primary, brand or accent.
+function primaryCandidates(css: string): Map<string, number> {
+  const out = new Map<string, number>();
+  const add = (raw: string, weight: number) => {
+    for (const m of raw.matchAll(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^)]*\)/g)) {
+      const c = normColor(m[0]);
+      if (c && !isNeutral(c)) out.set(c, (out.get(c) ?? 0) + weight);
+    }
+  };
+  for (const m of css.matchAll(/([^{}]{1,500})\{([^{}]{0,4000})\}/g)) {
+    const [, selector, body] = m;
+    if (/(^|[^a-z])(btn|button|cta)([^a-z]|$)|primary/i.test(selector)) {
+      for (const d of body.matchAll(/background(?:-color)?\s*:\s*([^;]+)/gi)) add(d[1], 2);
+    }
+    for (const d of body.matchAll(/--[\w-]*(?:primary|brand|accent)[\w-]*\s*:\s*([^;]+)/gi)) add(d[1], 3);
+  }
+  return out;
 }
 
 function isNeutral(hex: string): boolean {
@@ -103,13 +127,17 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
     }
     for (const k of ["fill", "stroke", "stop-color", "color"] as const) if (a[k]) css.push(`${k}:${a[k]}`);
     if (t.name === "a" && a.href && SOCIAL.test(a.href) && !brand.socials.includes(a.href)) brand.socials.push(a.href);
-    if (a.style) css.push(a.style);
+    if (a.style) {
+      css.push(a.style);
+      if (/(^|[^a-z])(btn|button|cta)([^a-z]|$)|primary/i.test(`${t.name} ${a.class ?? ""}`)) css.push(`.btn{${a.style}}`);
+    }
   }
   for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)) css.push(m[1]);
   if (fetchCss) {
     const origin = new URL(pageUrl).origin;
-    const sameSite = sheets.filter((s) => new URL(s).origin === origin).slice(0, 4);
-    const got = await Promise.allSettled(sameSite.map((s) => fetchUrl(s, { timeoutMs: 8000, maxBytes: 2 * 1024 * 1024 })));
+    // Same-origin sheets first; many sites serve CSS from a CDN host.
+    const ordered = [...sheets.filter((s) => new URL(s).origin === origin), ...sheets.filter((s) => new URL(s).origin !== origin)];
+    const got = await Promise.allSettled(ordered.slice(0, 6).map((s) => fetchUrl(s, { timeoutMs: 8000, maxBytes: 2 * 1024 * 1024 })));
     for (const g of got) if (g.status === "fulfilled" && g.value.status < 400) css.push(g.value.text);
   }
   const all = css.join("\n");
@@ -124,6 +152,9 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
     if (first && !first.startsWith("var(") && !/^(inherit|initial|unset)$/i.test(first)) fonts.set(first, (fonts.get(first) ?? 0) + 1);
   }
   brand.colors = [...colors].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([value, count]) => ({ value, count }));
+  const cands = [...primaryCandidates(all)].sort((a, b) => b[1] - a[1]);
+  const theme = brand.themeColor ? normColor(brand.themeColor) : null;
+  brand.primary = cands[0]?.[0] ?? (theme && !isNeutral(theme) ? theme : undefined) ?? brand.colors[0]?.value;
   brand.fonts = [...fonts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([family, count]) => ({ family, count }));
   brand.logo ??= imgLogo ?? touchIcon ?? brand.favicon;
   return brand;

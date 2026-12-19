@@ -89,6 +89,20 @@ test("brand: structured name and logo; alt text that mentions a logo is not the 
   assert.match(b2.logo ?? "", /^data:image\/svg\+xml;base64,/);
 });
 
+test("the primary colour is the buttons' colour, not the most used one", async () => {
+  const many = Array.from({ length: 20 }, () => `<span style="color:#e11d48">x</span>`).join("");
+  const html = `<html><head><title>Acme</title><style>
+    .hero-btn--primary { background-color: #635bff; color: #fff }
+    :root { --text: #111 }</style></head><body>${many}</body></html>`;
+  const b = await extractBrand(html, "https://acme.example/", false);
+  assert.equal(b.colors[0].value, "#e11d48");
+  assert.equal(b.primary, "#635bff");
+  const vars = await extractBrand(`<style>:root{--color-brand-500:#0a7cff}</style><a style="color:#e11d48">a</a>`, "https://acme.example/", false);
+  assert.equal(vars.primary, "#0a7cff");
+  const none = await extractBrand(`<meta name="theme-color" content="#2b6cb0"><p>plain</p>`, "https://acme.example/", false);
+  assert.equal(none.primary, "#2b6cb0");
+});
+
 const thread = [
   { kind: "Listing", data: { children: [{ kind: "t3", data: { title: "How to scrape comments?", author: "op_user", subreddit: "webscraping", score: 2, num_comments: 3, selftext: "Body of the post.", permalink: "/r/webscraping/comments/abc/x/" } }] } },
   { kind: "Listing", data: { children: [
