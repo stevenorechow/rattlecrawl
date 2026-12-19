@@ -168,7 +168,7 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 
 ## Domain recommendation
 
-**Recommendation: buy it, if you will spend the next few weeks turning this into something people can use.** If you won't, skip it: the domain alone does nothing. Confidence: moderate.
+**Recommendation: don't buy it yet.** Buy it only if a rerun through a residential proxy brings rattlecrawl's live fetch rate close to Firecrawl's (26 of 28), and you will then spend weeks on hosting and anti-bot work. The domain costs little, but nothing measured so far shows a product that beats the incumbents on what buyers choose by. Confidence: moderate.
 
 - **The money is not the issue.** A .com costs about $10–15 a year. The question is whether there is a business to put on it.
 - **What the side-by-side test adds** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)):
