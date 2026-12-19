@@ -1,0 +1,118 @@
+# Rattlecrawl: viability report
+
+Status: **draft, updated during the overnight run**. Last update: 2026-12-19 07:40 UTC. Sections marked *pending* are waiting on the Rattle compiler, which is still bootstrapping.
+
+## Bottom line (provisional)
+
+- **The product works without Rattle.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
+- **Rattle is the unproven part.** The Rattle port of the extractor (`extract/`) is written but has not been compiled, because building the compiler from source takes hours. Whether it compiles, passes the prover, and matches the TypeScript output byte for byte is *pending*.
+- **The selling point is weaker than it sounds**, even if every proof goes through:
+  - Rattle's Rust dialect proves memory safety. Webclaw is written in safe Rust, which already rules out memory corruption, so "memory-safe" does not separate us from Webclaw.
+  - The claim that would separate us is "proved never to crash or hang on any input". That needs plain-Rattle `#[total]` proofs, which are more work and not attempted yet.
+  - Buyers of scraping APIs choose on anti-bot handling, proxies, JavaScript rendering, price and reliability. Rattlecrawl has nothing special on any of those.
+- **Domain:** the recommendation is at the end, under [Domain recommendation](#domain-recommendation).
+
+## What exists, and in what state
+
+"Tested" means run in this container. Every test ran against localhost; no real website was fetched, because this environment blocks outbound web hosts.
+
+| Component | Written | Type-checks or builds | Tested |
+|---|---|---|---|
+| TypeScript extractor (`crawler/src/extract/convert.ts`) | yes | yes | yes: 10 real pages vs Firecrawl, plus 156 generated hostile inputs (no crash) |
+| Scrape: fetch, redirects, charset, size cap, metadata, links, images | yes | yes | yes (localhost) |
+| Browser rendering (Playwright): automatic for JavaScript-built pages, screenshots, actions | yes | yes | rendering and screenshots tested (localhost); actions are untested |
+| Crawl: same site, robots.txt, sitemaps, depth, limit, include/exclude, concurrency | yes | yes | yes (localhost) |
+| Map: sitemaps, sitemap indexes, gzip, page links, search filter | yes | yes | yes (localhost; gzip and indexes untested) |
+| Batch scrape, crawl jobs with status and cancel | yes | yes | crawl jobs tested; batch untested |
+| Change tracking, with a line diff | yes | yes | partly: the test reports "new" but never "same" or "changed" |
+| Brand extraction: name, logo, colours, fonts, socials | yes | yes | no |
+| Search: Brave, SearXNG, DuckDuckGo HTML | yes | yes | DuckDuckGo result parsing only; no live provider call |
+| LLM extract, summary, research (Claude API, `claude-opus-5-5`) | yes | yes | no: there is no API key in this environment |
+| REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, map, crawl and auth tested |
+| MCP over Streamable HTTP (`/mcp`, or `/mcp/<key>` for ChatGPT) | yes | yes | yes: tools listed and called with the official MCP client |
+| MCP over stdio (`rattlecrawl mcp`) | yes | yes | yes: tools listed and called |
+| Rattle extractor (`extract/markdown/src/lib.rt`, about 1,950 lines, Rust dialect) | yes | *pending* | *pending* |
+| Differential harness, Rattle vs TypeScript (`crawler/src/bench/diff.ts`) | yes | yes | yes, but against a stand-in binary until Rattle builds |
+
+21 automated tests pass (`cd crawler && npm test`).
+
+## Extraction quality vs Firecrawl
+
+Our output is compared with Firecrawl's `onlyMainContent` Markdown for the same HTML. The score is word-level F1, after link targets and image URLs are stripped (`crawler/scripts/agreement.py`). Firecrawl is the reference here, not ground truth. Most of the remaining gap comes from Firecrawl's own artifacts, such as raw `<td>` HTML left in MDN's Markdown, `<br>` inside table cells, and `_word_` emphasis.
+
+| Page | HTML KB | Ours KB | F1 vs Firecrawl | TypeScript ms |
+|---|---|---|---|---|
+| arxiv | 42 | 7.4 | 0.940 | 3.1 |
+| effective-go | 153 | 103.3 | 0.997 | 5.3 |
+| github-repo | 546 | 22.6 | 0.983 | 9.5 |
+| hackernews | 36 | 12.0 | 0.999 | 1.4 |
+| mdn | 661 | 52.1 | 0.889 | 14.0 |
+| npr-text | 6 | 2.3 | 1.000 | 0.2 |
+| paulgraham | 78 | 67.1 | 0.953 | 2.5 |
+| python-docs | 83 | 19.2 | 0.990 | 2.5 |
+| react-learn | 283 | 16.0 | 0.966 | 6.5 |
+| wikipedia | 175 | 46.3 | 0.979 | 7.0 |
+
+- **Speed:** the TypeScript extractor runs at about 39 MB/s, warm and in process. Rattle speed is *pending*.
+- **Webclaw** was not compared quantitatively: its batch output was too large to return through its MCP tool, and it is not on crates.io.
+
+## The Rattle part
+
+- **What the port is:** a function-by-function translation of the TypeScript extractor into Rattle's Rust dialect, at `extract/markdown/src/lib.rt`. A CLI, `extract/cli/src/main.rt`, reads HTML on stdin and writes Markdown on stdout. The product calls it as a subprocess when `RATTLECRAWL_EXTRACTOR` is set, and falls back to TypeScript if it fails. Every response's `metadata.engine` says which engine ran.
+- **What a successful `bazel build` would prove:**
+  - The Rust dialect's guarantee: no undefined behaviour and no memory-safety violation.
+  - An index out of range, overflow or failed `unwrap` still aborts the process. The service then falls back to TypeScript for that page.
+  - Running out of stack or heap is also allowed to abort.
+  - It proves nothing about whether the output is correct. That is what the differential test checks.
+- **Compiler bootstrap cost:** this is a viability finding in its own right.
+  - The README says four to six hours on 12 cores with 32 GiB of memory.
+  - This container has 4 cores and 15 GiB, plus 24 GiB of swap that I added.
+  - Started at 06:57 UTC. Stage 0 (AnTT, built by Cargo) took about 18 minutes. Stage 1 was still running at 07:35. Per-stage times are *pending*.
+- **Platform limits:** Rattle supports only x86-64 Linux. It has no package manager, and its standard library is incomplete: no networking, TLS or HTML parsing. This is why only the extractor is in Rattle and everything else is TypeScript.
+
+## Feature parity with Firecrawl and Webclaw
+
+| Feature | Firecrawl | Webclaw | Rattlecrawl |
+|---|---|---|---|
+| Scrape to Markdown, HTML, raw HTML, links | yes | yes | yes, tested |
+| Main-content extraction | yes | yes | yes, tested (F1 0.98 vs Firecrawl) |
+| JavaScript rendering | yes | yes | yes, tested (Playwright, automatic) |
+| Screenshots | yes | partial | yes, tested |
+| Page actions: click, type, scroll, wait, JavaScript | yes | no | written, untested |
+| Crawl with robots.txt and sitemaps | yes | yes | yes, tested |
+| Map | yes | yes | yes, tested |
+| Batch scrape | yes | yes | written, untested |
+| Search | yes (own index and partners) | yes | written; needs a Brave key or a SearXNG instance for reliable results |
+| LLM JSON extraction with a schema | yes | yes | written, untested (needs an Anthropic key) |
+| Summaries | yes | yes | written, untested |
+| Deep research | yes | yes | written, untested |
+| Change tracking | yes | no | written, partly tested |
+| Brand extraction | yes | yes | written, untested |
+| PDF and Office documents | yes | partial | **no**: returns `UNSUPPORTED_CONTENT` |
+| Anti-bot handling, residential proxies, CAPTCHA | yes | partial | **no** |
+| Hosted service, accounts, billing, dashboard | yes | yes | **no** |
+| MCP for Claude | yes | yes | yes, tested over stdio and HTTP |
+| MCP for ChatGPT | yes | yes | yes, via `/mcp/<key>` (see below); not tested with ChatGPT itself |
+| Formally verified extractor | no | no | *pending* |
+
+## Connecting to Claude and ChatGPT
+
+- **Claude:**
+  - claude.ai custom connectors accept an API key sent as `Authorization: Bearer`, which matches `RATTLECRAWL_API_KEY`. Source: Claude's help article "Get started with custom connectors using remote MCP".
+  - Claude Desktop and Claude Code can also run `rattlecrawl mcp` locally over stdio.
+- **ChatGPT:**
+  - OpenAI's custom MCP guide lists OAuth, no authentication, or both. It does not offer an API-key header.
+  - The server therefore also accepts the key in the path, `/mcp/<key>`, so ChatGPT can connect in "No authentication" mode. Firecrawl's hosted MCP uses the same pattern.
+  - The drawback: the key appears in URLs and in logs.
+  - A multi-user hosted product would need OAuth, which is not built.
+
+## Known gaps and risks
+
+- **Never run against real sites from here:** the real-site fetch path, all three search providers, every LLM path, and ChatGPT itself.
+- **DNS rebinding:** the private-address guard resolves DNS separately from the fetch. Rebinding could get past it, so a hosted deployment should also restrict egress at the network level.
+- **Job store is in memory:** crawl and batch jobs are lost on restart, and they do not scale beyond one process.
+- **Fallback model on refusal:** LLM calls send `fallbacks: "default"` (the server-side fallback beta). If Claude declines a request, the API retries it on a fallback model.
+
+## Domain recommendation
+
+*Pending until the Rattle result is in.*

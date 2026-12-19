@@ -59,12 +59,15 @@ function statusFor(e: unknown): number {
   return 500;
 }
 
-function authorized(req: IncomingMessage): boolean {
+function keyMatches(got: string): boolean {
   const key = process.env.RATTLECRAWL_API_KEY;
   if (!key) return true;
-  const got = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? "")?.[1] ?? "";
   const a = Buffer.from(got), b = Buffer.from(key);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function authorized(req: IncomingMessage): boolean {
+  return keyMatches(/^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? "")?.[1] ?? "");
 }
 
 function requireString(body: Record<string, unknown>, field: string): string {
@@ -150,6 +153,16 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (path === "/health" || path === "/") {
     send(res, 200, { ok: true, name: "rattlecrawl", version: VERSION, engine: (await engineInfo()).active });
     return;
+  }
+  // ChatGPT connectors offer only OAuth or no authentication, so the MCP
+  // endpoint also accepts the key as a path segment: /mcp/<key>.
+  const keyed = /^\/mcp\/([^/]+)$/.exec(path);
+  if (keyed && process.env.RATTLECRAWL_API_KEY) {
+    if (!keyMatches(decodeURIComponent(keyed[1]))) {
+      send(res, 401, { success: false, error: "missing or wrong API key" });
+      return;
+    }
+    return handleMcp(req, res);
   }
   if (!authorized(req)) {
     send(res, 401, { success: false, error: "missing or wrong API key" });

@@ -138,6 +138,10 @@ test("REST API requires the key when one is set", async () => {
     assert.equal((await post("/v1/map", { url: base })).status, 401);
     assert.equal((await post("/v1/map", { url: base }, { authorization: "Bearer k1" })).status, 200);
     assert.equal((await fetch(apiBase + "/health")).status, 200);
+    const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } };
+    const mcpHeaders = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+    assert.equal((await fetch(apiBase + "/mcp/wrong", { method: "POST", headers: mcpHeaders, body: JSON.stringify(init) })).status, 401);
+    assert.equal((await fetch(apiBase + "/mcp/k1", { method: "POST", headers: mcpHeaders, body: JSON.stringify(init) })).status, 200);
   } finally {
     delete process.env.RATTLECRAWL_API_KEY;
   }
@@ -169,4 +173,52 @@ test("auto render runs JavaScript pages in a browser and takes screenshots", asy
   const plain = await scrape(base + "/spa", { render: "never" });
   assert.equal(plain.metadata.rendered, false);
   assert.doesNotMatch(plain.markdown ?? "", /Built by script/);
+});
+
+test("external extractor binary: used when it works, TypeScript fallback when it fails", async () => {
+  const { mkdtempSync, writeFileSync, chmodSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { toMarkdown } = await import("../extract.js");
+  const dir = mkdtempSync(join(tmpdir(), "rc-bin-"));
+  const good = join(dir, "good.sh");
+  const bad = join(dir, "bad.sh");
+  writeFileSync(good, `#!/bin/sh\nexec node ${join(import.meta.dirname, "../extract/cli-convert.js")} "$@"\n`);
+  writeFileSync(bad, "#!/bin/sh\necho boom >&2\nexit 3\n");
+  chmodSync(good, 0o755);
+  chmodSync(bad, 0o755);
+  const saved = process.env.RATTLECRAWL_EXTRACTOR;
+  try {
+    process.env.RATTLECRAWL_EXTRACTOR = good;
+    const a = await toMarkdown("<main><h1>Hi</h1></main>", "https://x.test/");
+    assert.equal(a.engine, "rattle");
+    assert.equal(a.markdown, "# Hi\n");
+    process.env.RATTLECRAWL_EXTRACTOR = bad;
+    const b = await toMarkdown("<main><h1>Hi</h1></main>", "https://x.test/");
+    assert.equal(b.engine, "typescript");
+    assert.equal(b.markdown, "# Hi\n");
+    assert.match(b.fallbackReason!, /exited with 3: boom/);
+  } finally {
+    if (saved === undefined) delete process.env.RATTLECRAWL_EXTRACTOR;
+    else process.env.RATTLECRAWL_EXTRACTOR = saved;
+  }
+});
+
+test("MCP over stdio: the CLI's mcp command lists tools and scrapes", async () => {
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js");
+  const { join } = await import("node:path");
+  const client = new Client({ name: "test", version: "1" });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [join(import.meta.dirname, "../cli.js"), "mcp"],
+      env: { ...process.env, RATTLECRAWL_ALLOW_PRIVATE: "1" } as Record<string, string>,
+    }),
+  );
+  const tools = (await client.listTools()).tools.map((t) => t.name);
+  assert.ok(tools.includes("rattlecrawl_scrape"));
+  const r = (await client.callTool({ name: "rattlecrawl_scrape", arguments: { url: base + "/a", render: "never" } })) as { content: { text: string }[] };
+  assert.match(JSON.parse(r.content[0].text).markdown, /# Page A/);
+  await client.close();
 });
