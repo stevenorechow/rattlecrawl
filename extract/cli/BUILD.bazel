@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# The command that the TypeScript host runs. `o3 = True` gives the fast build.
+rattle_binary(
+    name = "rattlecrawl_extract",
+    o3 = True,
+    deps = [
+        "//markdown",
+        "@rattle//library/std",
+    ],
+)

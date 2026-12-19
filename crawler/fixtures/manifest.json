@@ -1,0 +1,52 @@
+[
+ {
+  "name": "wikipedia",
+  "url": "https://en.wikipedia.org/wiki/Web_scraping",
+  "title": "Web scraping - Wikipedia"
+ },
+ {
+  "name": "mdn",
+  "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/table",
+  "title": "<table> HTML table element - HTML | MDN"
+ },
+ {
+  "name": "paulgraham",
+  "url": "https://www.paulgraham.com/greatwork.html",
+  "title": "How to Do Great Work"
+ },
+ {
+  "name": "hackernews",
+  "url": "https://news.ycombinator.com/",
+  "title": "Hacker News"
+ },
+ {
+  "name": "python-docs",
+  "url": "https://docs.python.org/3/tutorial/introduction.html",
+  "title": "3. An Informal Introduction to Python \u2014 Python 3.15.3 documentation"
+ },
+ {
+  "name": "effective-go",
+  "url": "https://go.dev/doc/effective_go",
+  "title": "Effective Go - The Go Programming Language"
+ },
+ {
+  "name": "github-repo",
+  "url": "https://github.com/firecrawl/firecrawl",
+  "title": "GitHub - firecrawl/firecrawl: Firecrawl is the knowledge infrastructure to make your agents smarter. It connects your agents to the web, and to Alexandria, our library of everything else. \u00b7 GitHub"
+ },
+ {
+  "name": "arxiv",
+  "url": "https://arxiv.org/abs/1706.03762",
+  "title": "[1706.03762] Attention Is All You Need"
+ },
+ {
+  "name": "react-learn",
+  "url": "https://react.dev/learn",
+  "title": "Quick Start \u2013 React"
+ },
+ {
+  "name": "npr-text",
+  "url": "https://text.npr.org/",
+  "title": "NPR : National Public Radio"
+ }
+]

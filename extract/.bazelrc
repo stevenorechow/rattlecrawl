@@ -1,0 +1,2 @@
+try-import %workspace%/../rattle/user.bazelrc
+build --sandbox_default_allow_network=false

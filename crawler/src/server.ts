@@ -1,0 +1,239 @@
+// HTTP server: a Firecrawl-compatible REST API under /v1 (and /v2), plus the
+// MCP endpoint at /mcp (Streamable HTTP, stateless) for Claude and ChatGPT.
+// If RATTLECRAWL_API_KEY is set, every route except /health needs
+// `Authorization: Bearer <key>`.
+
+import { timingSafeEqual } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { extractBrand } from "./brand.js";
+import { crawl, type CrawlOptions } from "./crawl.js";
+import { engineInfo } from "./engine.js";
+import { FetchError, fetchUrl } from "./fetch.js";
+import { cancelJob, createJob, finishJob, getJob, jobView, type Job } from "./jobs.js";
+import { LlmError } from "./llm.js";
+import { mapSite } from "./map.js";
+import { buildMcpServer, VERSION } from "./mcp.js";
+import { extractFromUrls, research } from "./research.js";
+import { scrape, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
+import { search } from "./search.js";
+
+const MAX_BODY = 5 * 1024 * 1024;
+
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > MAX_BODY) throw new HttpError(413, "request body too large");
+    chunks.push(c as Buffer);
+  }
+  if (!size) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "body is not valid JSON");
+  }
+}
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  const s = JSON.stringify(body);
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(s) });
+  res.end(s);
+}
+
+function statusFor(e: unknown): number {
+  if (e instanceof HttpError) return e.status;
+  if (e instanceof FetchError) {
+    return { BAD_URL: 400, PRIVATE_ADDRESS: 403, TIMEOUT: 504, UNSUPPORTED_CONTENT: 415 }[e.code] ?? 502;
+  }
+  if (e instanceof LlmError) return e.code === "REFUSAL" ? 422 : 502;
+  const status = (e as { status?: number }).status;
+  if (status === 401 || status === 403) return 502; // the server's own LLM credentials are wrong
+  return 500;
+}
+
+function keyMatches(got: string): boolean {
+  const key = process.env.RATTLECRAWL_API_KEY;
+  if (!key) return true;
+  const a = Buffer.from(got), b = Buffer.from(key);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function authorized(req: IncomingMessage): boolean {
+  return keyMatches(/^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? "")?.[1] ?? "");
+}
+
+function requireString(body: Record<string, unknown>, field: string): string {
+  const v = body[field];
+  if (typeof v !== "string" || !v) throw new HttpError(400, `"${field}" is required`);
+  return v;
+}
+
+function scrapeOptionsFrom(body: Record<string, unknown>): ScrapeOptions {
+  const { url: _u, urls: _us, ...rest } = body;
+  return rest as ScrapeOptions;
+}
+
+function startCrawl(url: string, opts: CrawlOptions): Job<ScrapeDocument> {
+  const job = createJob<ScrapeDocument>("crawl");
+  const limit = opts.limit ?? 100;
+  crawl(url, {
+    ...opts,
+    limit,
+    signal: job.controller.signal,
+    onDocument: (d) => {
+      job.data.push(d);
+      job.completed++;
+    },
+    onDiscovered: (n) => (job.total = Math.min(n, limit)),
+    onError: (u, error) => job.errors.push({ url: u, error }),
+  })
+    .then(() => finishJob(job as Job<unknown>, "completed"))
+    .catch((e: Error) => finishJob(job as Job<unknown>, "failed", e.message));
+  return job;
+}
+
+function startBatch(urls: string[], opts: ScrapeOptions, concurrency = 8): Job<ScrapeDocument> {
+  const job = createJob<ScrapeDocument>("batch");
+  job.total = urls.length;
+  let next = 0;
+  const worker = async () => {
+    while (next < urls.length && !job.controller.signal.aborted) {
+      const u = urls[next++];
+      try {
+        job.data.push(await scrape(u, opts));
+      } catch (e) {
+        job.errors.push({ url: u, error: (e as Error).message });
+      }
+      job.completed++;
+    }
+  };
+  Promise.all(Array.from({ length: Math.min(concurrency, urls.length) }, worker)).then(() => finishJob(job as Job<unknown>, "completed"));
+  return job;
+}
+
+async function handleMcp(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (req.method !== "POST") {
+    // Stateless server: no server-initiated streams or sessions to resume.
+    res.writeHead(405, { allow: "POST" }).end();
+    return;
+  }
+  const body = await readBody(req);
+  const server = buildMcpServer();
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  res.on("close", () => {
+    transport.close();
+    server.close();
+  });
+  await server.connect(transport);
+  await transport.handleRequest(req, res, body);
+}
+
+async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const method = req.method ?? "GET";
+
+  if (method === "OPTIONS") {
+    res.writeHead(204, {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+      "access-control-allow-headers": "authorization, content-type, mcp-session-id, mcp-protocol-version",
+    }).end();
+    return;
+  }
+  res.setHeader("access-control-allow-origin", "*");
+  if (path === "/health" || path === "/") {
+    send(res, 200, { ok: true, name: "rattlecrawl", version: VERSION, engine: (await engineInfo()).active });
+    return;
+  }
+  // ChatGPT connectors offer only OAuth or no authentication, so the MCP
+  // endpoint also accepts the key as a path segment: /mcp/<key>.
+  const keyed = /^\/mcp\/([^/]+)$/.exec(path);
+  if (keyed && process.env.RATTLECRAWL_API_KEY) {
+    if (!keyMatches(decodeURIComponent(keyed[1]))) {
+      send(res, 401, { success: false, error: "missing or wrong API key" });
+      return;
+    }
+    return handleMcp(req, res);
+  }
+  if (!authorized(req)) {
+    send(res, 401, { success: false, error: "missing or wrong API key" });
+    return;
+  }
+  if (path === "/mcp") return handleMcp(req, res);
+
+  const m = /^\/v[12](\/.*)$/.exec(path);
+  if (!m) throw new HttpError(404, "not found");
+  const p = m[1];
+  const body = (method === "POST" ? await readBody(req) : {}) as Record<string, unknown>;
+  const skip = Number(url.searchParams.get("skip") ?? 0) || 0;
+
+  if (method === "POST" && p === "/scrape") {
+    send(res, 200, { success: true, data: await scrape(requireString(body, "url"), scrapeOptionsFrom(body)) });
+  } else if (method === "POST" && p === "/batch/scrape") {
+    const urls = body.urls;
+    if (!Array.isArray(urls) || !urls.length || urls.some((u) => typeof u !== "string")) throw new HttpError(400, '"urls" must be a non-empty array of strings');
+    if (urls.length > 1000) throw new HttpError(400, "at most 1000 URLs per batch");
+    const job = startBatch(urls as string[], scrapeOptionsFrom(body));
+    send(res, 200, { success: true, id: job.id, url: `/v1/batch/scrape/${job.id}` });
+  } else if (method === "POST" && p === "/crawl") {
+    const job = startCrawl(requireString(body, "url"), body as CrawlOptions);
+    send(res, 200, { success: true, id: job.id, url: `/v1/crawl/${job.id}` });
+  } else if ((method === "GET" || method === "DELETE") && /^\/(crawl|batch\/scrape)\/[\w-]+$/.test(p)) {
+    const id = p.split("/").pop()!;
+    if (method === "DELETE") {
+      const ok = cancelJob(id);
+      send(res, ok ? 200 : 404, { success: ok, status: ok ? "cancelled" : "not found" });
+      return;
+    }
+    const job = getJob(id);
+    if (!job) throw new HttpError(404, "no such job");
+    send(res, 200, jobView(job, skip));
+  } else if (method === "POST" && p === "/map") {
+    send(res, 200, { success: true, links: await mapSite(requireString(body, "url"), body) });
+  } else if (method === "POST" && p === "/search") {
+    const data = await search(requireString(body, "query"), {
+      limit: body.limit as number | undefined,
+      lang: body.lang as string | undefined,
+      country: body.country as string | undefined,
+      scrapeOptions: body.scrapeOptions as ScrapeOptions | undefined,
+    });
+    send(res, 200, { success: true, data });
+  } else if (method === "POST" && p === "/extract") {
+    const urls = body.urls;
+    if (!Array.isArray(urls) || !urls.length) throw new HttpError(400, '"urls" must be a non-empty array');
+    const r = await extractFromUrls(urls as string[], { prompt: body.prompt as string, schema: body.schema as Record<string, unknown>, enableWebSearch: !!body.enableWebSearch });
+    send(res, 200, { success: true, status: "completed", ...r });
+  } else if (method === "POST" && p === "/research") {
+    send(res, 200, { success: true, data: await research(requireString(body, "question"), { maxSources: body.maxSources as number | undefined }) });
+  } else if (method === "POST" && p === "/brand") {
+    const r = await fetchUrl(requireString(body, "url"));
+    send(res, 200, { success: true, data: await extractBrand(r.text, r.url) });
+  } else if (method === "GET" && p === "/engine") {
+    send(res, 200, { success: true, data: await engineInfo() });
+  } else {
+    throw new HttpError(404, "not found");
+  }
+}
+
+export function startServer(port = Number(process.env.PORT ?? 3002), host = process.env.HOST ?? "127.0.0.1"): Promise<Server> {
+  const server = createServer((req, res) => {
+    route(req, res).catch((e: unknown) => {
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
+      send(res, statusFor(e), { success: false, error: (e as Error).message, code: (e as { code?: string }).code });
+    });
+  });
+  server.requestTimeout = 10 * 60 * 1000;
+  return new Promise((resolve) => server.listen(port, host, () => resolve(server)));
+}

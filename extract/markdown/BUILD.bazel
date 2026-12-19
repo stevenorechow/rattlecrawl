@@ -1,0 +1,8 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# The converter. Its proofs are of memory safety: the Rust dialect leaves no goals of its own.
+rattle_library(
+    name = "markdown",
+    visibility = ["//visibility:public"],
+    deps = ["@rattle//library/std"],
+)
