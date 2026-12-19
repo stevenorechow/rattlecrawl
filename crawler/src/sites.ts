@@ -76,3 +76,20 @@ export async function redditThread(url: string, timeoutMs?: number): Promise<(Re
     return null;
   }
 }
+
+/**
+ * The address to request for a page, when a site needs a small change to
+ * show the page itself. Best Buy's US site answers visitors from other
+ * countries with a "select your country" page; its own "United States" link
+ * on that page adds intl=nosplash, which is all this does.
+ */
+export function siteRequestUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    if (/(^|\.)bestbuy\.com$/i.test(u.hostname) && !u.searchParams.has("intl")) {
+      u.searchParams.set("intl", "nosplash");
+      return u.href;
+    }
+  } catch {}
+  return url;
+}

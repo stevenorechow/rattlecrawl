@@ -236,3 +236,12 @@ test("an aside inside the main content is kept unless it is mostly links or name
   assert.doesNotMatch(out, /newsletter/);
   assert.doesNotMatch(out, /Site-wide sidebar/);
 });
+
+test("Best Buy pages are asked for with the site's own skip-the-country-page parameter", async () => {
+  const { siteRequestUrl } = await import("../sites.js");
+  assert.equal(siteRequestUrl("https://www.bestbuy.com/site/x/1.p?skuId=1"), "https://www.bestbuy.com/site/x/1.p?skuId=1&intl=nosplash");
+  assert.equal(siteRequestUrl("https://www.bestbuy.com/site/x/1.p?intl=nosplash"), "https://www.bestbuy.com/site/x/1.p?intl=nosplash");
+  assert.equal(siteRequestUrl("https://www.bestbuy.ca/en-ca/product/1"), "https://www.bestbuy.ca/en-ca/product/1");
+  assert.equal(siteRequestUrl("https://notbestbuy.com/a"), "https://notbestbuy.com/a");
+  assert.equal(siteRequestUrl("https://example.com/a?b=1"), "https://example.com/a?b=1");
+});

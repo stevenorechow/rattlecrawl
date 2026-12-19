@@ -15,7 +15,7 @@ import { officeKind, officeToMarkdown } from "./office.js";
 import { checkProfileName, loadProfile, saveProfile, type ProfileOption } from "./profiles.js";
 import { browserInstalled, fullBrowserEnabled, render, renderAvailable, type Action, type BrandStyles, type NetworkCapture } from "./render.js";
 import { captionsToText, enrichPage, pickCaptions, restoreTitle, type ProductInfo, type VideoInfo } from "./enrich.js";
-import { redditThread } from "./sites.js";
+import { siteRequestUrl, redditThread } from "./sites.js";
 
 export type Format =
   | "markdown" | "html" | "rawHtml" | "links" | "images" | "screenshot" | "screenshot@fullPage"
@@ -192,6 +192,45 @@ export async function scrape(url: string, input: ScrapeOptions = {}): Promise<Sc
   return doc;
 }
 
+const TRANSCRIPT_ROWS = `[...document.querySelectorAll("transcript-segment-view-model, ytd-transcript-segment-renderer")].map((row) => {
+  const time = row.querySelector(".ytwTranscriptSegmentViewModelTimestamp, .segment-timestamp");
+  const text = row.querySelector("span[role=text], .segment-text");
+  return [time ? time.textContent.trim() : "", text ? text.textContent.replace(/\\s+/g, " ").trim() : ""];
+})`;
+
+/** A YouTube video's transcript, read from the panel the page opens for "Show transcript". Empty if the video has none. */
+async function panelTranscript(url: string, o: { timeoutMs: number; via?: Via; locale?: string; headers?: Record<string, string> }): Promise<string> {
+  const stepMs = Math.max(2_000, Math.min(8_000, Math.floor(o.timeoutMs / 4)));
+  const r = await render(url, {
+    browserUserAgent: true,
+    timeoutMs: stepMs,
+    via: o.via,
+    locale: o.locale,
+    headers: o.headers,
+    actions: [
+      { type: "click", selector: "#description-inline-expander #expand, tp-yt-paper-button#expand" },
+      { type: "click", selector: 'ytd-video-description-transcript-section-renderer button, button[aria-label="Show transcript"]' },
+      { type: "wait", selector: "transcript-segment-view-model, ytd-transcript-segment-renderer" },
+      { type: "wait", milliseconds: 1200 },
+      { type: "executeJavascript", script: TRANSCRIPT_ROWS },
+    ],
+  });
+  const rows = (r.actionResults.at(-1) ?? []) as [string, string][];
+  return rows.filter(([, text]) => text).map(([time, text]) => (time ? `[${time}] ${text}` : text)).join("\n");
+}
+
+interface HostHint { plainTimedOut?: boolean; fullBrowser?: boolean; at?: number }
+const hostHints = new Map<string, HostHint>();
+const HOST_HINT_MS = 15 * 60_000;
+function hostHint(host: string): HostHint | undefined {
+  const h = hostHints.get(host);
+  if (h && Date.now() - (h.at ?? 0) > HOST_HINT_MS) {
+    hostHints.delete(host);
+    return undefined;
+  }
+  return h;
+}
+
 function wantsBrowserFor(opts: ScrapeOptions, formats: Set<Format>): boolean {
   return opts.render === "always" || !!opts.actions?.length || formats.has("screenshot") || formats.has("screenshot@fullPage") || !!opts.mobile ||
     !!opts.profile || formats.has("network");
@@ -240,10 +279,11 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   }
 
   let resHeaders: Record<string, string> = {};
+  const target = siteRequestUrl(url);
   // In fallback mode, the route the page is being asked for by: direct first.
   let via: Via | undefined = proxyMode() === "fallback" ? "direct" : undefined;
   const doRender = async (browserUserAgent = false, timeoutMs = opts.timeout, fullBrowser = false) => {
-    const r = await render(url, {
+    const r = await render(target, {
       browserUserAgent,
       via,
       fullBrowser,
@@ -287,6 +327,17 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   let attemptDeadline = scrapeDeadline;
   const left = () => attemptDeadline - Date.now();
   const MIN_STEP_MS = 3_000;
+  // What earlier scrapes in this process learned about the host, so that a
+  // crawl does not pay for the same failed steps on every page.
+  const host = (() => {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return "";
+    }
+  })();
+  const hint = hostHint(host);
+  const remember = (h: HostHint) => hostHints.set(host, { ...hostHints.get(host), ...h, at: Date.now() });
   const attempt = async (): Promise<void> => {
     html = "";
     finalUrl = url;
@@ -306,13 +357,25 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
       const browserOk = opts.render !== "never" && (await browserInstalled());
       let res: Awaited<ReturnType<typeof fetchUrl>> | null = null;
       try {
-        res = await fetchUrl(url, { timeoutMs: Math.max(5_000, browserOk ? Math.floor(left() / 2) : left()), headers, via });
+        res = await fetchUrl(target, { timeoutMs: Math.max(5_000, browserOk ? Math.floor(left() / (hint?.plainTimedOut ? 6 : 2)) : left()), headers, via });
       } catch (e) {
         // Only a timeout: a refused connection or a DNS failure would fail in
         // the browser too.
         if (!(browserOk && e instanceof FetchError && e.code === "TIMEOUT" && (await renderAvailable()))) throw e;
         warnings.push("plain HTTP timed out; retried in a browser");
-        await doRender(true, Math.max(5_000, left()));
+        remember({ plainTimedOut: true });
+        try {
+          if (hint?.fullBrowser && fullBrowserEnabled()) throw new Error("the headless browser failed on this site a moment ago");
+          await doRender(true, Math.max(5_000, left()));
+        } catch (e2) {
+          // Some sites end the headless browser's connection outright
+          // (net::ERR_HTTP2_PROTOCOL_ERROR) and answer the full browser.
+          if (!fullBrowserEnabled() || left() < MIN_STEP_MS) throw e2;
+          await doRender(true, left(), true);
+          warnings.push("the headless browser's request failed; fetched in the full browser");
+          unblockedBy = "full-browser";
+          remember({ fullBrowser: true });
+        }
       }
       if (res) {
         html = res.text;
@@ -332,7 +395,9 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
       warnings.push(`${step} was skipped: the timeout (${budget} ms) was nearly spent`);
       return true;
     };
-    if (blocked && !rendered && opts.render !== "never" && (await renderAvailable()) && !outOfTime("the browser retry after a bot check")) {
+    // Skipped when the headless browser failed on this site a moment ago and the full browser is there to try.
+    const straightToFull = !!hint?.fullBrowser && fullBrowserEnabled();
+    if (blocked && !rendered && !straightToFull && opts.render !== "never" && (await renderAvailable()) && !outOfTime("the browser retry after a bot check")) {
       try {
         // Leave half for the full browser when that step is on.
         await doRender(true, fullBrowserEnabled() ? Math.max(MIN_STEP_MS, Math.floor(left() / 2)) : left());
@@ -348,7 +413,10 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
         await doRender(true, left(), true);
         bytes = undefined;
         blocked = detectBlock(status, {}, html);
-        if (!blocked) unblockedBy = "full-browser";
+        if (!blocked) {
+          unblockedBy = "full-browser";
+          remember({ fullBrowser: true });
+        }
       } catch (e) {
         warnings.push(`full-browser retry after a bot check failed: ${(e as Error).message.split("\n")[0]}`);
       }
@@ -434,6 +502,23 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
         } else warnings.push(`captions for ${track!.language} came back empty (HTTP ${r.status})`);
       } catch (e) {
         warnings.push(`could not fetch captions: ${(e as Error).message}`);
+      }
+      // YouTube now answers the caption address with an empty body for most
+      // clients. The page itself can still show the transcript: open its
+      // "Show transcript" panel in the browser and read the rows.
+      const remaining = scrapeDeadline - Date.now();
+      if (!video.transcript && opts.render !== "never" && remaining >= 8_000 && (await renderAvailable())) {
+        try {
+          const text = await panelTranscript(finalUrl, { timeoutMs: remaining, via, locale: languages[0] ?? "en-US", headers });
+          if (text) {
+            video = { ...video, transcript: text };
+            markdown = markdown.replace(/\s*$/, "\n\n") + `### Transcript (from the page's transcript panel)\n\n${text}\n`;
+            // The empty caption download no longer matters.
+            for (let i = warnings.length - 1; i >= 0; i--) if (/^(captions for|could not fetch captions)/.test(warnings[i])) warnings.splice(i, 1);
+          }
+        } catch (e) {
+          warnings.push(`the page's transcript panel could not be read: ${(e as Error).message.split("\n")[0]}`);
+        }
       }
     }
     engine = ex.engine;

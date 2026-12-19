@@ -172,7 +172,7 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 
 **Where it stands now, in one place:**
 
-- **As a tool you run yourself, it is usable today at no running cost.** With default settings and no proxy it fetched 23 of 28 pages and 11 of 12 fresh hosts, on a Mac and again inside the Linux Docker image, at the default 30 s timeout. Extraction on the pages it gets is level with or slightly ahead of Firecrawl's.
+- **As a tool you run yourself, it is usable today at no running cost.** With default settings and no proxy it fetched 23 of 28 pages and 11 of 12 fresh hosts, on a Mac and again inside the Linux Docker image, at the default 30 s timeout. Extraction on the pages it gets is level with or slightly ahead of Firecrawl's, and YouTube pages now come back with their transcript, which Firecrawl's did not in these runs.
 - **As a hosted service competing with Firecrawl, it is not shown yet.** Firecrawl fetched 26. No data-centre deployment has been measured, and the LLM features (extract, summarize, research) have never run against the real API.
 - **The cheap hosted shape is clear:** the Docker image on one small server (the container used under 1 GB of memory at 10 pages at a time), with a pay-per-megabyte proxy that is touched only for pages blocked directly. The domain costs little, but nothing measured so far shows a product that beats the incumbents on what buyers choose by. Confidence: moderate.
 

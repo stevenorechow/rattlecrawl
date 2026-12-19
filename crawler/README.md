@@ -60,6 +60,8 @@ Rattlecrawl recognises a bot check (Cloudflare, DataDome, Akamai and others) and
 2. **The full browser.** Some checks refuse the headless build of Chromium and accept the ordinary one. This step opens Chromium with a window for the seconds the page takes. It is on wherever there is a display: on macOS and Windows, and on Linux when `DISPLAY` is set. The Docker image runs under Xvfb for it. `RATTLECRAWL_FULL_BROWSER=0` turns it off. Install the browser with `npx playwright install chromium`.
 3. **The proxy, if one is set**, repeating the steps above through it.
 
+Within one process a site's result is remembered for 15 minutes, so a crawl of a site that needed the full browser goes straight to it on the next page.
+
 All the steps share the request's one timeout (default 30 s); a step is skipped, with a warning, when too little of it is left.
 
 **Nothing is disguised.** The full browser is Chromium as shipped, with its own user agent, and it still tells every page that it is automated (`navigator.webdriver` is true). Rattlecrawl does not spoof fingerprints, fake a user agent, solve CAPTCHAs or click through challenges, and a site that refuses automated visitors outright still refuses it. It does differ from the headless build in one thing sites can see: its user agent does not say "Headless". Passing checks that refuse the headless build is what this step is for, so turn the step off if that does not suit your use. In our runs it passed Cloudflare's check on 8 of 11 sites that blocked the headless browser, and DataDome and PerimeterX on none.
