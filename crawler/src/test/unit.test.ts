@@ -8,6 +8,9 @@ import { isAllowed, parseRobots } from "../robots.js";
 import { parseDuckDuckGo } from "../search.js";
 import { canonical } from "../crawl.js";
 
+// No browser windows during tests; a test that wants the full browser sets this itself.
+process.env.RATTLECRAWL_FULL_BROWSER ??= "0";
+
 test("robots: longest match wins, Allow wins ties, wildcards and $", () => {
   const r = parseRobots(`User-agent: *\nDisallow: /private\nAllow: /private/ok\nDisallow: /*.pdf$\nSitemap: https://x.test/s.xml\n\nUser-agent: other\nDisallow: /`);
   assert.equal(isAllowed(r, "/"), true);

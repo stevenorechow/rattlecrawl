@@ -17,6 +17,11 @@ node dist/cli.js serve --port 3002        # REST API, plus MCP at /mcp
 
 JavaScript rendering, screenshots and page actions need Playwright and Chromium: `npx playwright install chromium`. Without them, pages are fetched over plain HTTP.
 
+## The cheapest way to run it
+
+- **On your own computer: no proxy, nothing to pay for.** From a home or office connection every page a proxy fetched in our tests was also fetched directly, and the proxy lost two. Run `node dist/cli.js mcp` as a local MCP server for Claude, or `serve` for the REST API. The first time a site's bot check needs the full browser, a Chromium window opens for a few seconds.
+- **On a server: the Docker image, plus a proxy only if you see blocks.** Data-centre addresses are refused by some sites that home addresses are not (YouTube, in our tests). Set `RATTLECRAWL_PROXY` and the proxy is used only for the pages that were blocked directly, so the bill follows the blocked pages, not all traffic.
+
 ## Environment
 
 | Variable | Purpose |
@@ -33,8 +38,8 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 | `RATTLECRAWL_KEYS_FILE` | API keys with rate limits and monthly credits (see `src/accounts.ts`) |
 | `RATTLECRAWL_PUBLIC_URL` | The server's public address, used in OAuth metadata |
 | `RATTLECRAWL_PROXY` | Outbound proxy for fetches and the browser |
-| `RATTLECRAWL_PROXY_MODE=fallback` | Go directly first and use the proxy only after a block. Default `always`. See [Proxies](#proxies). |
-| `RATTLECRAWL_FULL_BROWSER=1` | After a bot check that the headless browser did not pass, try once in the full browser. See [Bot checks](#bot-checks). |
+| `RATTLECRAWL_PROXY_MODE` | `fallback` (default): go directly first and use the proxy only after a block. `always`: send everything through it. See [Proxies](#proxies). |
+| `RATTLECRAWL_FULL_BROWSER=0` | Turns off the retry in the full browser after a bot check. See [Bot checks](#bot-checks). |
 | `RATTLECRAWL_REDDIT_URL` | Base URL for Reddit's JSON endpoint (for tests) |
 
 ## Proxies
@@ -43,7 +48,8 @@ Many sites refuse requests from data-centre addresses: DataDome, Cloudflare chal
 
 - **Plain fetches and the browser both use it, with the credentials.** `src/test/proxy.test.ts` checks this against a local proxy that requires a password. The proxy also sets the country for `location.country`.
 - **Use a proxy that tunnels HTTPS** (HTTP `CONNECT`). That is what residential and ISP proxies do. Some "unblocker" or "unlocker" products instead decrypt the traffic and re-sign it with their own certificate. Plain fetches can be pointed at that certificate with `NODE_EXTRA_CA_CERTS`, but the browser cannot. Rattlecrawl never turns off certificate checks, so with such a product the browser path fails.
-- **`RATTLECRAWL_PROXY_MODE=fallback` uses the proxy only when it is needed.** Each page is asked for directly first. It is asked for again through the proxy only if the direct try met a bot check, a rate limit (HTTP 429), a timeout or a network failure. A plain refusal (401, 402, 403, 404) is the site's answer and is not retried. `metadata.route` says which way the page came. This cuts proxy traffic, which is billed by the megabyte, and it keeps hosts reachable that the proxy provider refuses to carry (one provider refused stripe.com and www.gov.uk in our runs). The default, `always`, sends everything through the proxy, so the server's own address is never shown to a site. In fallback mode only `scrape` (and so batch, crawl pages and extract) retries through the proxy; map, search, robots.txt and sitemap requests go directly.
+- **By default the proxy is used only when it is needed** (`RATTLECRAWL_PROXY_MODE=fallback`). Each page is asked for directly first. It is asked for again through the proxy only if the direct try met a bot check, a rate limit (HTTP 429), a timeout or a network failure. A plain refusal (401, 402, 403, 404) is the site's answer and is not retried. `metadata.route` says which way the page came. Proxy traffic is billed by the megabyte, and some providers refuse hosts outright (one refused stripe.com and www.gov.uk in our runs): in those runs this mode fetched more pages than sending everything through the proxy, for about a fiftieth of the plain-request traffic. Only `scrape` (and so batch, crawl pages and extract) retries through the proxy; map, search, robots.txt and sitemap requests go directly.
+- **`RATTLECRAWL_PROXY_MODE=always` sends everything through the proxy**, so no site sees the server's own address. Use it if that matters more than cost.
 - **A proxy did not help from a home connection.** In our runs every page the proxy fetched was also fetched directly from the same machine. A proxy is for servers at data-centre addresses.
 
 ## Bot checks
@@ -51,12 +57,12 @@ Many sites refuse requests from data-centre addresses: DataDome, Cloudflare chal
 Rattlecrawl recognises a bot check (Cloudflare, DataDome, Akamai and others) and reports it as an error naming the vendor. It never returns the check page as if it were the content. It then tries, in order:
 
 1. **The headless browser**, which passes checks that only need JavaScript to run.
-2. **The full browser, if `RATTLECRAWL_FULL_BROWSER=1`.** Some checks refuse the headless build of Chromium and accept the ordinary one. This step opens Chromium with a window, so it is off by default; on Linux it needs a display, and the Docker image starts Xvfb for it when the variable is set (that image path is untested). Install the browser with `npx playwright install chromium`.
-3. **The proxy, if `RATTLECRAWL_PROXY_MODE=fallback`**, repeating the steps above through it.
+2. **The full browser.** Some checks refuse the headless build of Chromium and accept the ordinary one. This step opens Chromium with a window for the seconds the page takes. It is on wherever there is a display: on macOS and Windows, and on Linux when `DISPLAY` is set. The Docker image runs under Xvfb for it. `RATTLECRAWL_FULL_BROWSER=0` turns it off. Install the browser with `npx playwright install chromium`.
+3. **The proxy, if one is set**, repeating the steps above through it.
 
 All the steps share the request's one timeout (default 30 s); a step is skipped, with a warning, when too little of it is left.
 
-**Nothing is disguised.** The full browser is Chromium as shipped, with its own user agent, and it still tells every page that it is automated (`navigator.webdriver` is true). Rattlecrawl does not spoof fingerprints, fake a user agent, solve CAPTCHAs or click through challenges, and a site that refuses automated visitors outright still refuses it. It does differ from the headless build in one thing sites can see: its user agent does not say "Headless". Passing checks that refuse the headless build is what this step is for, so decide whether that suits your use before turning it on. In our runs it passed Cloudflare's check on 8 of 11 sites that blocked the headless browser, and DataDome and PerimeterX on none.
+**Nothing is disguised.** The full browser is Chromium as shipped, with its own user agent, and it still tells every page that it is automated (`navigator.webdriver` is true). Rattlecrawl does not spoof fingerprints, fake a user agent, solve CAPTCHAs or click through challenges, and a site that refuses automated visitors outright still refuses it. It does differ from the headless build in one thing sites can see: its user agent does not say "Headless". Passing checks that refuse the headless build is what this step is for, so turn the step off if that does not suit your use. In our runs it passed Cloudflare's check on 8 of 11 sites that blocked the headless browser, and DataDome and PerimeterX on none.
 
 ## The proved extractor
 

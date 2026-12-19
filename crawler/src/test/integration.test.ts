@@ -6,6 +6,9 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 
+// No browser windows during tests; a test that wants the full browser sets this itself.
+process.env.RATTLECRAWL_FULL_BROWSER ??= "0";
+
 process.env.RATTLECRAWL_ALLOW_PRIVATE = "1";
 process.env.RATTLECRAWL_STATE_DIR = `/tmp/rattlecrawl-test-${process.pid}`;
 

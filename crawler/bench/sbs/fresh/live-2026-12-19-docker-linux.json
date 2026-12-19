@@ -1,0 +1,196 @@
+{
+ "_about": "Run inside the rattlecrawl Docker image (Linux arm64, in a Colima VM on a Mac, home internet connection) on 2026-12-19, with default settings: no proxy, full-browser retry on under Xvfb, 30 s timeout, one attempt. Engine: typescript (the committed Rattle binary is x86-64 and cannot run on arm64). No page text is stored here.",
+ "totals": {
+  "docker_linux_defaults": "11/12",
+  "same_defaults_on_macos_directly": "11/12",
+  "must_on_fetched": "63/63",
+  "noise_on_fetched": 10
+ },
+ "pages": {
+  "docs1": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.djangoproject.com/en/5.2/topics/http/sessions/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 33610,
+   "ms": 591,
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": []
+   }
+  },
+  "blog": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.joelonsoftware.com/2000/08/09/the-joel-test-12-steps-to-better-code/",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "title"
+   ],
+   "chars": 21680,
+   "ms": 604,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "recipe": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.kingarthurbaking.com/recipes/classic-sandwich-bread-recipe",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7612,
+   "ms": 627,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "For more recipes like this subscribe to our newsletter"
+    ]
+   }
+  },
+  "shop2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://nostarch.com/rust-programming-language-3e",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 4292,
+   "ms": 717,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "JOIN OUR MAILING LIST"
+    ]
+   }
+  },
+  "news1": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.theguardian.com/us-news/2026/dec/18/us-senate-farm-bill",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 5141,
+   "ms": 741,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Sign up to Breaking News US"
+    ]
+   }
+  },
+  "news2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.bbc.com/news/articles/cqj9mmre7v1mo",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7794,
+   "ms": 748,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Get our flagship newsletter with all the headlines you need to start the day."
+    ]
+   }
+  },
+  "shop1": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.adafruit.com/product/4062",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 20300,
+   "ms": 759,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Adafruit Feather nRF52 Pro with myNewt Bootloader"
+    ]
+   }
+  },
+  "gov": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.gov.uk/national-minimum-wage-rates",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7615,
+   "ms": 404,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "docs2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.postgresql.org/docs/current/tutorial-window.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 10579,
+   "ms": 1215,
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": [
+     "PostgreSQL 19 Released!",
+     "Unsupported versions:",
+     "to report a documentation issue."
+    ]
+   }
+  },
+  "shop3": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://fellowproducts.com/products/stagg-ekg-electric-pour-over-kettle",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 14262,
+   "ms": 1289,
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "ref": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.britannica.com/biography/Marie-Curie",
+   "engine": "typescript",
+   "rendered": true,
+   "unblockedBy": "full-browser",
+   "chars": 29610,
+   "ms": 30347,
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": [
+     "Explore Britannica Premium!",
+     "The trusted destination for professionals, college students, and lifelong learners."
+    ]
+   }
+  },
+  "forum": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "finalUrl": "https://forums.raspberrypi.com/viewtopic.php?t=372596",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "cloudflare",
+    "reason": "Cloudflare challenge page"
+   },
+   "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+   "chars": 284,
+   "ms": 32003
+  }
+ }
+}

@@ -11,6 +11,9 @@ import { join } from "node:path";
 import type { Server } from "node:http";
 import { after, before, test } from "node:test";
 
+// No browser windows during tests; a test that wants the full browser sets this itself.
+process.env.RATTLECRAWL_FULL_BROWSER ??= "0";
+
 const dir = mkdtempSync(join(tmpdir(), "rattlecrawl-oauth-"));
 process.env.RATTLECRAWL_STATE_DIR = dir;
 process.env.RATTLECRAWL_KEYS_FILE = join(dir, "keys.json");

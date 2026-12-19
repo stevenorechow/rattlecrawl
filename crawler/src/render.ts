@@ -158,11 +158,13 @@ function browserProxy(): { server: string; username?: string; password?: string 
  * is tried once more in the full browser, with a window. Some checks refuse
  * the headless build only. Nothing about the browser is disguised: it is
  * Chromium as shipped, and it still tells the page it is automated
- * (navigator.webdriver is true). Off unless RATTLECRAWL_FULL_BROWSER=1,
- * because it opens windows; on Linux it needs a display (Xvfb will do).
+ * (navigator.webdriver is true). On wherever there is a display: always on
+ * macOS and Windows, and on Linux when DISPLAY is set (Xvfb will do, and the
+ * Docker image starts one). It opens a window for the few seconds the page
+ * takes. RATTLECRAWL_FULL_BROWSER=0 turns it off.
  */
 export function fullBrowserEnabled(): boolean {
-  if (process.env.RATTLECRAWL_FULL_BROWSER !== "1") return false;
+  if (process.env.RATTLECRAWL_FULL_BROWSER === "0") return false;
   return process.platform !== "linux" || !!process.env.DISPLAY || !!process.env.WAYLAND_DISPLAY;
 }
 

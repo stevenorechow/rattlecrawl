@@ -9,6 +9,9 @@ import type { AddressInfo } from "node:net";
 import { deflateRawSync } from "node:zlib";
 import { after, before, test } from "node:test";
 
+// No browser windows during tests; a test that wants the full browser sets this itself.
+process.env.RATTLECRAWL_FULL_BROWSER ??= "0";
+
 process.env.RATTLECRAWL_ALLOW_PRIVATE = "1";
 
 const { officeKind, officeToMarkdown, parseXml } = await import("../office.js");

@@ -1,0 +1,288 @@
+{
+ "_about": "Run inside the rattlecrawl Docker image (Linux arm64, in a Colima VM on a Mac, home internet connection) on 2026-12-19, with default settings: no proxy, full-browser retry on under Xvfb, 30 s timeout, one attempt. Engine: typescript (the committed Rattle binary is x86-64 and cannot run on arm64). No page text is stored here.",
+ "totals": {
+  "docker_linux_defaults": "23/28",
+  "same_defaults_on_macos_directly": "23/28"
+ },
+ "pages": {
+  "dev/arxiv": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://arxiv.org/abs/1706.03762",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7417,
+   "ms": 623
+  },
+  "dev/pydocs": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.python.org/3/tutorial/classes.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 38675,
+   "ms": 650
+  },
+  "dev/hn": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://news.ycombinator.com/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 12878,
+   "ms": 667
+  },
+  "dev/costco": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.costco.com/gaming-laptops.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 2019,
+   "ms": 710
+  },
+  "dev/npr": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://text.npr.org/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 2354,
+   "ms": 712
+  },
+  "dev/pg": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.paulgraham.com/greatwork.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 67303,
+   "ms": 850
+  },
+  "dev/react": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://react.dev/learn",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 16646,
+   "ms": 378
+  },
+  "heldout/costcoprod": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.costco.com/p/-/kitchenaid-6-quart-bowl-lift-stand-mixer/4201020030",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 3261,
+   "ms": 282
+  },
+  "dev/github": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://github.com/microsoft/playwright",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 11438,
+   "ms": 1299
+  },
+  "dev/wiki": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://en.wikipedia.org/wiki/Web_scraping",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 45513,
+   "ms": 600
+  },
+  "heldout/blog": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://martinfowler.com/articles/microservices.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 50304,
+   "ms": 402
+  },
+  "heldout/arxivpdf": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://arxiv.org/pdf/1706.03762",
+   "engine": "none",
+   "rendered": false,
+   "chars": 39791,
+   "ms": 833
+  },
+  "heldout/mdn": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/flatMap",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 10470,
+   "ms": 443
+  },
+  "heldout/recipe": {
+   "ok": false,
+   "status": 402,
+   "error": "HTTP 402",
+   "finalUrl": "https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 439,
+   "ms": 130
+  },
+  "heldout/shopify": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.allbirds.com/products/mens-wool-runner-nz-natural-black-blizzard",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 11358,
+   "ms": 555
+  },
+  "heldout/docsrs": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.rs/anyhow/latest/anyhow/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 5484,
+   "ms": 561
+  },
+  "heldout/wikiother": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://en.wikipedia.org/wiki/Marie_Curie",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 160072,
+   "ms": 383
+  },
+  "dev/stripe": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://stripe.com/en-ca",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 16295,
+   "ms": 6183
+  },
+  "heldout/so": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://stackoverflow.com/questions/927358/how-do-i-undo-the-most-recent-local-commits-in-git",
+   "engine": "typescript",
+   "rendered": true,
+   "unblockedBy": "browser",
+   "appended": [
+    "title"
+   ],
+   "chars": 68851,
+   "ms": 5129
+  },
+  "heldout/recipe2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.bbcgoodfood.com/recipes/brilliant-banana-loaf",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 5627,
+   "ms": 570
+  },
+  "dev/youtube": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+   "engine": "typescript",
+   "rendered": true,
+   "appended": [
+    "video"
+   ],
+   "warnings": "captions for en came back empty (HTTP 200)",
+   "chars": 11789,
+   "ms": 7601
+  },
+  "dev/reddit": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.reddit.com/r/webscraping/comments/1127eb1/how_to_scrape_all_the_comments_and_replies_to/",
+   "engine": "typescript",
+   "rendered": true,
+   "chars": 5672,
+   "ms": 11171
+  },
+  "dev/bestbuy": {
+   "ok": false,
+   "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/site/shure-lightweight-sound-isolating-ear-bud-headphones-black/7705192.p?skuId=7705192",
+   "ms": 15308
+  },
+  "heldout/bbprod": {
+   "ok": false,
+   "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/site/apple-airpods-pro-2-white/6447382.p?skuId=6447382",
+   "ms": 15180
+  },
+  "dev/lego": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.lego.com/en-us/product/rayquaza-72168?age-gate=grown_up&consent-modal=show",
+   "engine": "typescript",
+   "rendered": true,
+   "unblockedBy": "full-browser",
+   "appended": [
+    "product"
+   ],
+   "chars": 20182,
+   "ms": 20146
+  },
+  "heldout/news": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://apnews.com/article/ambler-access-road-alaska-trump-inupiaq-576396b002d65700b12a063b10569e90",
+   "engine": "typescript",
+   "rendered": true,
+   "unblockedBy": "full-browser",
+   "appended": [
+    "title"
+   ],
+   "chars": 30793,
+   "ms": 29359
+  },
+  "dev/g2": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: DataDome check",
+   "finalUrl": "https://www.g2.com/products/firecrawl/reviews",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "datadome",
+    "reason": "DataDome check"
+   },
+   "warnings": "the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+   "chars": 0,
+   "ms": 36201
+  },
+  "heldout/etsy": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: DataDome check",
+   "finalUrl": "https://www.etsy.com/listing/4487922784/handmade-pottery-mug-cermaic-tea-or",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "datadome",
+    "reason": "DataDome check"
+   },
+   "warnings": "the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+   "chars": 0,
+   "ms": 35427
+  }
+ }
+}

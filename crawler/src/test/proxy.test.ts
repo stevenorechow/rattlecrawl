@@ -12,6 +12,9 @@ import { networkInterfaces } from "node:os";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+// No browser windows during tests; a test that wants the full browser sets this itself.
+process.env.RATTLECRAWL_FULL_BROWSER ??= "0";
+
 const USER = "customer-1";
 const PASS = "p@ss:word";
 const EXPECTED = "Basic " + Buffer.from(`${USER}:${PASS}`).toString("base64");
@@ -139,7 +142,7 @@ test("RATTLECRAWL_PROXY carries plain fetches and the browser, with its credenti
   }
   const { browserInstalled } = await import("../render.js");
   const withBrowser = await browserInstalled();
-  const [plain, spa] = await runScrape(withBrowser ? [`${base}/plain`, `${base}/spa`] : [`${base}/plain`]);
+  const [plain, spa] = await runScrape(withBrowser ? [`${base}/plain`, `${base}/spa`] : [`${base}/plain`], { RATTLECRAWL_PROXY_MODE: "always" });
 
   assert.match(plain.markdown, /Served through the proxy/);
   const host = new URL(base).host;
@@ -155,12 +158,13 @@ test("RATTLECRAWL_PROXY carries plain fetches and the browser, with its credenti
   assert.ok(seen.some((s) => s.auth && s.method === "GET" && s.target === `${base}/spa`), JSON.stringify(seen));
 });
 
-test("RATTLECRAWL_PROXY_MODE=fallback goes directly first and uses the proxy only after a block", async (t) => {
+test("by default the proxy is used only after a block (fallback mode); always mode sends everything through it", async (t) => {
   if (!hostIp) {
     t.skip("no non-loopback address to serve the test site on");
     return;
   }
-  const fallback = { RATTLECRAWL_PROXY_MODE: "fallback" };
+  // The full browser is off here so that no window opens during tests.
+  const fallback = { RATTLECRAWL_FULL_BROWSER: "0" };
   // A page that answers directly never touches the proxy.
   let before = seen.length;
   const [open] = await runScrape([`${base}/plain`], fallback);
@@ -178,8 +182,8 @@ test("RATTLECRAWL_PROXY_MODE=fallback goes directly first and uses the proxy onl
   assert.match(gated.warning ?? "", /asked again through the proxy/);
   assert.ok(seen.slice(before).some((s) => s.auth), JSON.stringify(seen.slice(before)));
 
-  // Without fallback mode the proxy carries everything, as before.
-  const [always] = await runScrape([`${base}/gated`]);
+  // In always mode the proxy carries everything.
+  const [always] = await runScrape([`${base}/gated`], { RATTLECRAWL_PROXY_MODE: "always" });
   assert.match(always.markdown, /Only the proxy gets this/);
   assert.equal(always.route, undefined);
 });
@@ -195,7 +199,7 @@ test("a fetch that fails through the proxy says why without naming the proxy", a
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(https?_proxy|no_proxy|all_proxy)$/i.test(k)));
   const bad = proxyUrl.replace(encodeURIComponent(PASS), "wrong-password");
   const out = await new Promise<string>((resolve) =>
-    execFile(process.execPath, ["--input-type=module", "-e", code], { env: { ...env, RATTLECRAWL_PROXY: bad, RATTLECRAWL_ALLOW_PRIVATE: "1" }, timeout: 30_000 }, (_e, o) => resolve(o.trim())),
+    execFile(process.execPath, ["--input-type=module", "-e", code], { env: { ...env, RATTLECRAWL_PROXY: bad, RATTLECRAWL_PROXY_MODE: "always", RATTLECRAWL_ALLOW_PRIVATE: "1" }, timeout: 30_000 }, (_e, o) => resolve(o.trim())),
   );
   assert.match(out, /^NETWORK /);
   assert.match(out, /407/);

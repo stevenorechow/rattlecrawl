@@ -7,6 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+// No browser windows during tests; a test that wants the full browser sets this itself.
+process.env.RATTLECRAWL_FULL_BROWSER ??= "0";
+
 const dir = mkdtempSync(join(tmpdir(), "rattlecrawl-jobs-"));
 process.env.RATTLECRAWL_JOBS_DIR = dir;
 const { createJob, finishJob, getJob, cancelJob } = await import("../jobs.js");

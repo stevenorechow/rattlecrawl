@@ -26,6 +26,9 @@ RUN mkdir -p /var/lib/rattlecrawl && chown pwuser /var/lib/rattlecrawl && \
     if [ -x /opt/rattlecrawl/rattlecrawl_extract ]; then echo "RATTLECRAWL_EXTRACTOR=/opt/rattlecrawl/rattlecrawl_extract" > /etc/rattlecrawl.env; fi
 USER pwuser
 EXPOSE 3002
-# With -e RATTLECRAWL_FULL_BROWSER=1 the server runs under Xvfb, so the full
-# browser has a display for its bot-check retry (see README, "Bot checks").
-CMD ["sh", "-c", "[ -f /etc/rattlecrawl.env ] && export $(cat /etc/rattlecrawl.env); if [ \"$RATTLECRAWL_FULL_BROWSER\" = 1 ] && command -v xvfb-run >/dev/null; then exec xvfb-run -a node dist/cli.js serve; fi; exec node dist/cli.js serve"]
+# The server runs with a virtual display (Xvfb), so the full browser can do
+# its bot-check retry (see README, "Bot checks"). Xvfb is started directly:
+# xvfb-run never starts its command when it is the container's first process.
+# -e RATTLECRAWL_FULL_BROWSER=0 runs without a display.
+COPY --chmod=755 scripts/docker-start.sh /usr/local/bin/rattlecrawl-start
+CMD ["/usr/local/bin/rattlecrawl-start"]
