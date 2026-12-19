@@ -1,0 +1,203 @@
+{
+ "shop1": {
+  "must": [
+   "Adafruit Feather nRF52840 Express",
+   "$24.95",
+   "Product ID: 4062|Product ID:4062",
+   "This chip has twice the flash, and four times the SRAM of its earlier sibling, the nRF52832",
+   "ARM Cortex M4F (with HW floating point acceleration) running at 64MHz",
+   "Dimensions (unassembled): 51mm x 23mm x 7.2mm"
+  ],
+  "noise": [
+   "Due to high demand USPS orders are shipping on a delay.",
+   "Adafruit Feather nRF52 Pro with myNewt Bootloader",
+   "A Minority and Woman-owned Business Enterprise (M/WBE)",
+   "Website Accessibility"
+  ],
+  "notes": "Adafruit product page (small electronics shop); price, quantity discounts and Product ID are present in the raw HTML; page has holiday alert banners, a big category menu, a 'May We Also Suggest' list and a distributor list."
+ },
+ "shop2": {
+  "must": [
+   "The Rust Programming Language, 3rd Edition",
+   "by Steve Klabnik, Carol Nichols, and Chris Krycho",
+   "Print Book and FREE Ebook, $59.99",
+   "9781718504448",
+   "Use ownership, lifetimes, and traits to model real-world constraints",
+   "Chapter 21: Final Project: Building a Multithreaded Web Server"
+  ],
+  "noise": [
+   "JOIN OUR MAILING LIST",
+   "Academic Requests",
+   "Copyright 2026. No Starch Press, Inc",
+   "Sales and Distribution"
+  ],
+  "notes": "No Starch Press publisher store book page; the requested 2nd-edition URL redirected to the 3rd-edition page (nostarch.com/rust-programming-language-3e); prices are in the HTML."
+ },
+ "shop3": {
+  "must": [
+   "Stagg EKG Electric Kettle",
+   "$199.95",
+   "The ultimate pour-over kettle, built for precision and control.",
+   "Capacity: 30 oz (0.9 L)",
+   "Temperature range: 104°F-212°F / 40°C-100°C",
+   "Adjustable Hold Mode: Keep water hot for 15, 30, 45, or 60 minutes"
+  ],
+  "noise": [
+   "Get 10% off and be the first to know about new product launches and special offers.",
+   "Claiming your coffee credit",
+   "Perfecting Milk Steaming",
+   "Atmos Vacuum Canister"
+  ],
+  "notes": "Fellow (Shopify brand store) kettle page, 1.9 MB of HTML with a long country selector, mega-menu, reviews, Q&A, comparison table and 'You May Also Like' carousel; price is present in the raw HTML."
+ },
+ "news1": {
+  "must": [
+   "US Senate passes multibillion-dollar farm bill and sends it to Trump",
+   "Ariana Baio",
+   "the Senate voted 88-9 to send the bill",
+   "Lawmakers have not created a comprehensive farm bill since 2018.",
+   "Republicans were divided over whether to include a provision that would permit year-round use of ethanol-blended gasoline",
+   "John Thune, the Senate majority leader, had expressed optimism about passing the bill before the holiday break"
+  ],
+  "noise": [
+   "Sign up to Breaking News US",
+   "Will Russia attack Europe? Spy agencies on what could happen next",
+   "Original reporting and incisive analysis, direct from the Guardian every morning",
+   "Complaints & corrections"
+  ],
+  "notes": "Guardian US news article (18 Dec 2026); an inline newsletter promo sits between body paragraphs and a long fundraising appeal, related stories, most-viewed lists and footer follow the article."
+ },
+ "news2": {
+  "must": [
+   "Trump says he has 'nothing to hide' after Congress overrides Epstein files veto",
+   "Ana Faguy",
+   "The House voted 415 to five to override Trump in a rare bipartisan rebuke of the president.",
+   "In the Senate, only one lawmaker, Republican Tommy Tuberville of Alabama, voted against it",
+   "The bill, known as the Epstein Files Transparency Act II, had already received near-unanimous support in Congress",
+   "The vast majority of lawmakers took a different view, saying the American public was frustrated by the government"
+  ],
+  "noise": [
+   "Get our flagship newsletter with all the headlines you need to start the day.",
+   "Read about our approach to external linking.",
+   "US says thousands of Somali refugees could be deported",
+   "Copyright 2026 BBC. All rights reserved."
+  ],
+  "notes": "BBC News article; the visible headline differs from the <title> ('Epstein files bill becomes law after Congress overrides Trump veto'), three embedded video players add control text, and the HTML is 3.9 MB."
+ },
+ "docs1": {
+  "must": [
+   "How to use sessions",
+   "Django provides full support for anonymous sessions.",
+   "Session dictionary keys that begin with an underscore are reserved for internal use by Django.",
+   "Clearing the session store",
+   "Session data is stored in a database table named"
+  ],
+  "noise": [
+   "The web framework for perfectionists with deadlines.",
+   "Join the Django Discord Community.",
+   "Benevity Workplace Giving Program",
+   "Official merchandise store"
+  ],
+  "notes": "Django 5.2 topic guide on sessions; long page with many code blocks and inline code, plus version/language switchers, a sidebar table of contents and a sponsor-heavy footer."
+ },
+ "docs2": {
+  "must": [
+   "3.5. Window Functions",
+   "performs a calculation across a set of table rows that are somehow related to the current row.",
+   "SELECT depname, empno, salary, avg(salary) OVER (PARTITION BY depname) FROM empsalary;",
+   "Window functions are permitted only in the SELECT list and the ORDER BY clause of the query.",
+   "WINDOW w AS (PARTITION BY depname ORDER BY salary DESC);"
+  ],
+  "noise": [
+   "PostgreSQL 19 Released!",
+   "Unsupported versions:",
+   "to report a documentation issue.",
+   "The PostgreSQL Global Development Group"
+  ],
+  "notes": "PostgreSQL 19 tutorial page on window functions; short page with SQL examples and text-table query output in <pre> blocks, a version switcher and a 'Submit correction' box."
+ },
+ "blog": {
+  "must": [
+   "The Joel Test: 12 Steps to Better Code",
+   "Do you fix bugs before writing new code?",
+   "A score of 12 is perfect, 11 is tolerable, but 10 or lower",
+   "In general, the longer you wait before fixing a bug, the costlier (in time and money) it is to fix.",
+   "Writing specs is like flossing: everybody agrees that it",
+   "If you do this to five people, you will learn 95% of what there is to learn about usability problems in your code."
+  ],
+  "noise": [
+   "Your host",
+   "a software developer in New York City.",
+   "More about me",
+   "Proudly powered by WordPress"
+  ],
+  "notes": "Joel Spolsky's long essay (2000) on a WordPress blog; the header bio and a sidebar come before the article in the HTML; the sidebar (books, Stack Overflow jobs ads, Twitter widget) is in an aria-hidden tab panel, so no noise check uses it."
+ },
+ "recipe": {
+  "must": [
+   "Classic Sandwich Bread",
+   "2 tablespoons (25g) granulated sugar",
+   "1 1/4 teaspoons (8g) table salt",
+   "Gently deflate the dough and transfer it to a lightly oiled work surface.",
+   "Remove the bread from the oven, and cool it on a rack before slicing.",
+   "Tips from our Bakers"
+  ],
+  "noise": [
+   "Save 20% on On-Demand Baking Classes",
+   "Say No to Raw Dough",
+   "For more recipes like this subscribe to our newsletter",
+   "Soft Oatmeal Porridge Bread"
+  ],
+  "notes": "King Arthur Baking recipe page; a very large mega-menu precedes the recipe, and a class promo and blog teaser are inserted between instruction steps; recommended products and recipes follow."
+ },
+ "forum": {
+  "must": [
+   "M.2+ Hat nvme not being recognized.",
+   "PCIe timeout: 0x0001e08f",
+   "Some Phison controllers are know for causing problems.",
+   "nvme_core.default_ps_max_latency_us=2500",
+   "That has it up and running !",
+   "Geekworm X1003 m.2 hat and a Fikwot FX608 1tb 2242 NVMe"
+  ],
+  "noise": [
+   "We use some essential cookies to make our website work.",
+   "Modern slavery statement",
+   "Verify our bank details",
+   "Our Approved Resellers"
+  ],
+  "notes": "Raspberry Pi Forums (phpBB) thread, 24 posts on one page with many nested quotes; ends with a long 'Jump to' forum list and the raspberrypi.com footer."
+ },
+ "gov": {
+  "must": [
+   "National Minimum Wage and National Living Wage rates",
+   "The rates change on 1 April every year.",
+   "An apprentice aged 21 who has completed the first year of their apprenticeship is entitled to a minimum hourly rate of",
+   "£13.21",
+   "Before 1 April 2021 the National Living Wage was for those aged 25 and over.",
+   "Who gets the minimum wage"
+  ],
+  "noise": [
+   "We use some essential cookies to make this website work.",
+   "Rhestr o Wasanaethau Cymraeg",
+   "Births, death, marriages and care",
+   "Help us improve GOV.UK"
+  ],
+  "notes": "GOV.UK information page with rate tables (current and previous rates; the April 2027 rate is checked); also has a cookie banner, an 'Employ someone: step by step' sidebar and a feedback form."
+ },
+ "ref": {
+  "must": [
+   "Polish-born French physicist",
+   "Marie Curie (born November 7, 1867, Warsaw",
+   "Skłodowska worked far into the night in her student-quarters garret and virtually lived on bread and butter and tea.",
+   "Death of Pierre and second Nobel Prize",
+   "A few months after this discovery, Marie Curie died as a result of"
+  ],
+  "noise": [
+   "Explore Britannica Premium!",
+   "Discover the fascinating events that shaped the world, straight from our editors.",
+   "The trusted destination for professionals, college students, and lifelong learners.",
+   "Games & Quizzes"
+  ],
+  "notes": "Britannica biography of Marie Curie; long related-questions list and Top Questions precede the article, newsletter and Premium promos are inserted mid-article, and image captions with '(more)' links are interleaved."
+ }
+}
