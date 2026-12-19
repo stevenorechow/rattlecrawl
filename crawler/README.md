@@ -41,7 +41,7 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 
 - **What is proved:**
   - The binary has no undefined behaviour on any input. It cannot read or write out of bounds, use freed memory or otherwise break memory safety. The proof covers the whole program, Rattle's standard library included, and uses no axioms.
-  - The converter never crashes or hangs: every one of its 66 functions (`../extract/markdown/src/`) is `#[total]`, so it cannot panic, overflow, index out of bounds or loop forever, on any input.
+  - The converter never crashes or hangs: every one of its 69 functions (`../extract/markdown/src/`) is `#[total]`, so it cannot panic, overflow, index out of bounds or loop forever, on any input.
 - **What is not proved:**
   - That the Markdown is right. Instead, a differential test checks that the binary's output is byte-identical to the TypeScript extractor's: `npm run diff -- opt/rattlecrawl_extract --cases 2000`.
   - Running out of memory or stack, which any Rattle program may abort on.

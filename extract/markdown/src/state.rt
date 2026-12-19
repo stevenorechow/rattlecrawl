@@ -38,8 +38,16 @@ pub struct State<'a> {
     pub articles: usize,
     pub tables: Vec<u8>,
     pub table_stack: Vec<usize>,
+    // Per <aside>, in document order: its text bytes and how many of them are link text.
+    pub aside_text: Vec<usize>,
+    pub aside_link: Vec<usize>,
+    pub aside_stack: Vec<usize>,
+    pub link_open: bool,
     // The second pass.
     pub table_index: usize,
+    // How many asides have started, and whether the one starting is mostly links.
+    pub aside_index: usize,
+    pub aside_linky: bool,
     pub out: Vec<u8>,
     pub pending_open: Vec<u8>,
     // Frames 0..depth are open. Its size is fixed, so an index below MAX_DEPTH is always in bounds.
@@ -113,6 +121,55 @@ pub fn count_start_tag(s: &mut State, tag: u8) {
         if index < s.tables.len() {
             s.tables[index] |= TABLE_HEADED;
         }
+    }
+    if tag == T_ASIDE {
+        if s.aside_stack.len() < MAX_ASIDE_DEPTH {
+            s.aside_stack.push(s.aside_text.len());
+        }
+        s.aside_text.push(0);
+        s.aside_link.push(0);
+    } else if tag == T_A {
+        s.link_open = true;
+    }
+}
+
+/// The first pass's view of an end tag.
+#[total]
+pub fn count_end_tag(s: &mut State, tag: u8) {
+    if tag == T_TABLE && s.table_stack.len() > 0 {
+        s.table_stack.pop();
+    } else if tag == T_ASIDE && s.aside_stack.len() > 0 {
+        s.aside_stack.pop();
+    } else if tag == T_A {
+        s.link_open = false;
+    }
+}
+
+/// The first pass's view of text: its non-space bytes count toward every open aside, and as link text inside <a>.
+#[total]
+pub fn count_text(s: &mut State, start: usize, end: usize) {
+    if s.aside_stack.len() == 0 {
+        return;
+    }
+    let mut n: usize = 0;
+    let mut i = start;
+    while i < end && i < s.input.len() {
+        if !is_space(s.input[i]) {
+            n = inc(n);
+        }
+        i += 1;
+    }
+    let mut k = 0;
+    while k < s.aside_stack.len() {
+        // Every index on aside_stack is one of aside_text's and aside_link's, so these guards never fail.
+        let index = s.aside_stack[k];
+        if index < s.aside_text.len() {
+            s.aside_text[index] = add_capped(s.aside_text[index], n);
+        }
+        if s.link_open && index < s.aside_link.len() {
+            s.aside_link[index] = add_capped(s.aside_link[index], n);
+        }
+        k += 1;
     }
 }
 
@@ -267,7 +324,13 @@ pub fn new_state<'a>(input: &'a [u8], base: &'a [u8], mode: u8, main_only: bool)
         articles: 0,
         tables: Vec::new(),
         table_stack: Vec::new(),
+        aside_text: Vec::new(),
+        aside_link: Vec::new(),
+        aside_stack: Vec::new(),
+        link_open: false,
         table_index: 0,
+        aside_index: 0,
+        aside_linky: false,
         out: Vec::new(),
         pending_open: Vec::new(),
         stack: [empty_frame(); MAX_DEPTH],
@@ -306,6 +369,8 @@ pub fn walk(s: &mut State, pass: u8) {
             }
             if pass == 2 {
                 on_text(s, text_start, i);
+            } else {
+                count_text(s, text_start, i);
             }
             continue;
         }
@@ -336,8 +401,8 @@ pub fn walk(s: &mut State, pass: u8) {
             i = if close < end { close + 1 } else { end };
             if pass == 2 {
                 on_end_tag(s, tag);
-            } else if tag == T_TABLE && s.table_stack.len() > 0 {
-                s.table_stack.pop();
+            } else {
+                count_end_tag(s, tag);
             }
             continue;
         }
@@ -469,7 +534,12 @@ pub fn skip_kind(s: &State, tag: u8, root: bool) -> u8 {
     if !s.main_only || root {
         return SKIP_NONE;
     }
-    if tag == T_NAV || tag == T_ASIDE || tag == T_FOOTER {
+    if tag == T_NAV || tag == T_FOOTER {
+        return SKIP_HARD;
+    }
+    // An <aside> outside the main content is a sidebar. Inside it, an aside often holds the content itself (a recipe's
+    // ingredients, a byline, a product's buy box), so it goes only if it is mostly links or its class or id says so.
+    if tag == T_ASIDE && (s.root_open == 0 || s.aside_linky) {
         return SKIP_HARD;
     }
     if tag == T_HEADER && s.root_open == 0 {
@@ -508,6 +578,13 @@ pub fn on_start_tag(s: &mut State, tag: u8, self_closing: bool) {
         let k = s.table_index;
         s.table_index = inc(s.table_index);
         data_table = k < s.tables.len() && s.tables[k] == TABLE_HEADED;
+    }
+    s.aside_linky = false;
+    if tag == T_ASIDE {
+        let k = s.aside_index;
+        s.aside_index = inc(s.aside_index);
+        // More than half its text is link text: a list of links to elsewhere.
+        s.aside_linky = k < s.aside_text.len() && k < s.aside_link.len() && s.aside_link[k] > s.aside_text[k] / 2;
     }
     if tag == T_HTML || tag == T_BODY {
         return;
@@ -1086,6 +1163,12 @@ pub fn html_to_markdown(input: &[u8], base: &[u8], main_only: bool) -> Vec<u8> {
 #[total]
 pub fn inc(n: usize) -> usize {
     if n < usize::MAX { n + 1 } else { n }
+}
+
+/// a + b, or usize::MAX if that overflows. A count of input bytes never comes near it.
+#[total]
+pub fn add_capped(a: usize, b: usize) -> usize {
+    if a <= usize::MAX - b { a + b } else { usize::MAX }
 }
 
 /// Takes one from a nesting count. Each is taken only from an element that added one, so it is never 0 here.

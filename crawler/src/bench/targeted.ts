@@ -33,6 +33,34 @@ function listAndClassCases(): Case[] {
   for (const c of classes) for (const tag of ["div", "section", "ul"]) {
     cases.push({ name: `class ${JSON.stringify(c)} on ${tag}`, html: `<main><p>keep</p><${tag} class="${c}"><p>maybe ${c}</p></${tag}><p>end</p></main>`, base });
   }
+  // <aside> inside and outside the main content, with and without a boilerplate class, and nested in other skips.
+  const asides = [
+    "<main><p>a</p><aside><ul><li>1 cup flour</li></ul></aside><p>b</p></main>",
+    "<aside><p>out</p></aside><main><p>a</p><aside class=\"sidebar\"><p>side</p></aside></main>",
+    "<article><aside id=\"related\"><p>r</p></aside><aside><p>by x</p></aside></article>",
+    "<div class=\"nav\"><main><aside><p>q</p></aside></main></div>",
+    "<main><nav><aside><p>n</p></aside></nav><aside><aside><p>deep</p></aside></aside></main><aside><p>after</p></aside>",
+    "<aside><main><p>inside a sidebar</p></main></aside>",
+    "<article><p>x</p></article><article><aside><p>two articles</p></aside></article>",
+    "<div role=\"main\"><aside class=\"promo x\"><p>p</p></aside><aside class=\"card\"><p>c</p></aside></div>",
+    // Link text at exactly half the aside's text (kept), and just over half (dropped).
+    "<main><aside><p>abcd <a href=\"/x\">efgh</a></p></aside><aside><p>abc <a href=\"/x\">defg</a></p></aside></main>",
+    // A link list nested in a prose aside, and prose nested in a link list.
+    "<main><aside><p>prose prose prose prose</p><aside><a href=\"/1\">one</a> <a href=\"/2\">two</a></aside></aside></main>",
+    "<main><aside><a href=\"/1\">linklinklinklinklink</a><aside><p>inner prose</p></aside></aside></main>",
+    // A link list outside the root, an <a> without href, an unclosed <a>, entities and hidden text.
+    "<aside><a href=\"/1\">one</a></aside><main><aside><a>no href at all</a> x</aside></main>",
+    "<main><p><a href=\"/1\">never closed</p><aside><p>after it</p></aside></main>",
+    "<main><aside>&amp;&amp;&amp;&amp; <a href=\"/1\">&lt;</a><span hidden>hiddenhiddenhidden</span></aside></main>",
+    "<main><aside><script>var x = '<a>';</script><a href=\"/1\">l</a><textarea>tttttttttt</textarea></aside></main>",
+    "<main>" + "<aside>".repeat(70) + "<a href=\"/1\">deep</a>" + "</aside>".repeat(70) + "<aside><p>after deep</p></aside></main>",
+  ];
+  // Padded past the 250-byte fallback, below which main-content mode gives way to the whole body.
+  const pad = `<p>${"long enough text ".repeat(20)}</p>`;
+  for (const [i, html] of asides.entries()) {
+    cases.push({ name: `aside ${i}`, html, base });
+    cases.push({ name: `aside ${i} padded`, html: html.replace(/<(main|article|div role="main")>/, (m) => m + pad), base });
+  }
   cases.push({ name: "150-row table", html: `<table>${"<tr><td>1</td><td>2</td></tr>".repeat(150)}</table>`, base });
   return cases;
 }

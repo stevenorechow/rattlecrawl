@@ -3,7 +3,7 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.markdown.crate.given use
     entities-bytes_equal-given, entities-decode_entity-given, entities-push_decoded-given,
-    text-contains_ignoring_case-given, text-equals_ignoring_case-given, text-is_boilerplate-given, url-scheme_length-given, url-push_url_bytes-given, url-push_resolved-given, text-push_decimal-given, scan-parse_attrs-given, scan-find_end_tag-given, scan-find-given, state-count_start_tag-given, state-write_prefix-given, state-begin_line-given, state-on_text-given, state-walk-given, state-pop_to-given, state-cancel_soft_skips-given, state-close_effects-given, state-open_frame-given, state-write_language-given, state-find_frame-given, state-is_link_target-given, state-convert-given, state-write_url-given, state-on_end_tag-given, state-write_image-given
+    text-contains_ignoring_case-given, text-equals_ignoring_case-given, text-is_boilerplate-given, url-scheme_length-given, url-push_url_bytes-given, url-push_resolved-given, text-push_decimal-given, scan-parse_attrs-given, scan-find_end_tag-given, scan-find-given, state-count_start_tag-given, state-count_text-given, state-write_prefix-given, state-begin_line-given, state-on_text-given, state-walk-given, state-pop_to-given, state-cancel_soft_skips-given, state-close_effects-given, state-open_frame-given, state-write_language-given, state-find_frame-given, state-is_link_target-given, state-convert-given, state-write_url-given, state-on_end_tag-given, state-write_image-given
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
@@ -126,6 +126,14 @@ abbrev pub state-count_start_tag {𝓁} : state-count_start_tag-given {𝓁, _}
 state-count_start_tag = record {
   loop-k = λ now. now.k ≤ length now.s.old.table_stack;
   loop-k-measure = λ now. length now.s.table_stack - now.k;
+}
+
+abbrev pub state-count_text {𝓁} : state-count_text-given {𝓁, _}
+state-count_text = record {
+  loop-i = λ now. ⊤;
+  loop-i-measure = λ now. now.end - now.i;
+  loop-k = λ now. now.k ≤ length now.s.old.aside_stack;
+  loop-k-measure = λ now. length now.s.aside_stack - now.k;
 }
 
 abbrev pub state-write_prefix {𝓁} : state-write_prefix-given {𝓁, _}

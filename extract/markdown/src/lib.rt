@@ -35,6 +35,7 @@ const FALLBACK_BYTES: usize = 250;
 const MAX_DEPTH: usize = 512;
 // The deepest nesting of tables that the first pass tracks.
 const MAX_TABLE_DEPTH: usize = 64;
+const MAX_ASIDE_DEPTH: usize = 64;
 // What the first pass learns of each table, in the order that they start.
 const TABLE_HEADED: u8 = 1;
 const TABLE_NESTED: u8 = 2;

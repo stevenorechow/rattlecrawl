@@ -217,3 +217,19 @@ test("MediaWiki maintenance banners (ambox) are boilerplate; other classes with 
   assert.match(out, /Lead paragraph/);
   assert.match(out, /kept/);
 });
+
+test("an aside inside the main content is kept unless it is mostly links or named as boilerplate; one outside goes", async () => {
+  const { htmlToMarkdown } = await import("../extract/convert.js");
+  const md = (h: string) => new TextDecoder().decode(htmlToMarkdown(new TextEncoder().encode(h), new TextEncoder().encode("https://r.example/"), true));
+  const body = `<p>${"Mix the dough and let it rise until doubled. ".repeat(8)}</p>`;
+  const out = md(`<aside><p>Site-wide sidebar text</p></aside><main><h1>Sandwich bread</h1>
+    <aside class="recipe__ingredients"><h2>Ingredients</h2><ul><li>3 cups (360g) flour</li><li>1 1/4 teaspoons (8g) table salt</li></ul></aside>
+    ${body}
+    <aside><h2>You'll also love</h2><ul><li><a href="/a">Baked cod with lemon</a></li><li><a href="/b">Oven-baked salmon</a></li></ul></aside>
+    <aside class="newsletter"><p>Sign up for our recipes newsletter</p></aside></main>`);
+  assert.match(out, /1 1\/4 teaspoons \(8g\) table salt/);
+  assert.match(out, /Mix the dough/);
+  assert.doesNotMatch(out, /Baked cod/);
+  assert.doesNotMatch(out, /newsletter/);
+  assert.doesNotMatch(out, /Site-wide sidebar/);
+});
