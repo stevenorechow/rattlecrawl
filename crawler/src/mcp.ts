@@ -12,6 +12,7 @@ import { fetchUrl } from "./fetch.js";
 import { cancelJob, createJob, finishJob, getJob, jobView } from "./jobs.js";
 import { mapSite } from "./map.js";
 import { extractFromUrls, research } from "./research.js";
+import { generateLlmsTxt } from "./llmstxt.js";
 import { listProfiles } from "./profiles.js";
 import { scrape, type Format, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
 import { search } from "./search.js";
@@ -223,8 +224,10 @@ export function buildMcpServer(): McpServer {
   server.registerTool(
     "rattlecrawl_crawl_status",
     {
-      title: "Crawl status",
-      description: "Status and results of a background crawl. Use `skip` to page through results; `cancel: true` stops the crawl.",
+      title: "Job status",
+      description:
+        "Status and results of a background job: a crawl, a research question or an llms.txt. Use `skip` to page through crawl results; " +
+        "`cancel: true` stops the job.",
       inputSchema: { id: z.string(), skip: z.number().int().min(0).optional(), cancel: z.boolean().optional() },
       annotations: { readOnlyHint: false, openWorldHint: false },
     },
@@ -299,12 +302,46 @@ export function buildMcpServer(): McpServer {
     {
       title: "Research a question",
       description: "Search the web, read the top sources and answer the question with numbered citations. Needs an Anthropic API key on the server.",
-      inputSchema: { question: z.string(), maxSources: z.number().int().min(1).max(15).optional() },
+      inputSchema: {
+        question: z.string(),
+        maxSources: z.number().int().min(1).max(15).optional(),
+        background: z.boolean().optional().describe("Return a job id at once and poll rattlecrawl_crawl_status, instead of waiting"),
+      },
       annotations: readOnly,
     },
     async (a) => {
       try {
+        if (a.background) {
+          const job = createJob("research");
+          research(a.question, { maxSources: a.maxSources })
+            .then((r) => ((job.result = r), finishJob(job, "completed")))
+            .catch((e: Error) => finishJob(job, "failed", e.message));
+          return text({ id: job.id, status: "scraping", message: "Research started; poll rattlecrawl_crawl_status with this id." });
+        }
         return text(await research(a.question, { maxSources: a.maxSources }));
+      } catch (e) {
+        return failure(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "rattlecrawl_llmstxt",
+    {
+      title: "Generate llms.txt",
+      description:
+        "Write an llms.txt for a website (https://llmstxt.org): a title, a one-line summary and a link for each of up to maxUrls pages, " +
+        "and with showFullText the full Markdown of every page (llms-full.txt).",
+      inputSchema: {
+        url: z.string(),
+        maxUrls: z.number().int().min(1).max(100).optional().describe("Pages to include (default 10)"),
+        showFullText: z.boolean().optional(),
+      },
+      annotations: readOnly,
+    },
+    async (a) => {
+      try {
+        return text(await generateLlmsTxt(a.url, { maxUrls: a.maxUrls, showFullText: a.showFullText }));
       } catch (e) {
         return failure(e);
       }

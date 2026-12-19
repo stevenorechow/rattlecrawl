@@ -251,3 +251,24 @@ test("PDFs are converted to text", async () => {
   assert.match(d.markdown!, /Hello from a PDF/);
   assert.equal(d.metadata.contentType, "application/pdf");
 });
+
+async function poll(path: string): Promise<Record<string, unknown>> {
+  for (let i = 0; i < 100; i++) {
+    const r = (await (await fetch(apiBase + path)).json()) as Record<string, unknown>;
+    if (r.status !== "scraping") return r;
+    await new Promise((res) => setTimeout(res, 100));
+  }
+  throw new Error("job did not finish");
+}
+
+test("llms.txt: an index of the site's pages, and the full text", async () => {
+  const start = await post("/v1/llmstxt", { url: base + "/", maxUrls: 3, showFullText: true });
+  assert.equal(start.status, 200);
+  const r = await poll(`/v1/llmstxt/${start.body.id}`);
+  assert.equal(r.status, "completed");
+  const data = r.data as { llmstxt: string; llmsfulltxt: string; pages: number };
+  assert.equal(data.pages, 3);
+  assert.match(data.llmstxt, /^# Home\n\n> About Home\n\n## Pages\n\n- \[Home\]\(http:\/\/127\.0\.0\.1:\d+\/\): About Home\n/);
+  assert.equal(data.llmstxt.trim().split("\n").filter((l) => l.startsWith("- [")).length, 3);
+  assert.match(data.llmsfulltxt, /<\|http:\/\/127\.0\.0\.1:\d+\/\|>\n# Home\n\n# Welcome/);
+});

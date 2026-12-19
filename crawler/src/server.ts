@@ -3,6 +3,7 @@
 // If RATTLECRAWL_API_KEY is set, every route except /health needs
 // `Authorization: Bearer <key>`.
 
+import { generateLlmsTxt } from "./llmstxt.js";
 import { authRequired, charge, chargeCurrent, creditUsage, identify, meter, rateLimit, remainingCredits, type KeyRecord } from "./accounts.js";
 import { checkProfileName, deleteProfile, listProfiles } from "./profiles.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -93,6 +94,18 @@ function requireString(body: Record<string, unknown>, field: string): string {
 function scrapeOptionsFrom(body: Record<string, unknown>): ScrapeOptions {
   const { url: _u, urls: _us, ...rest } = body;
   return rest as ScrapeOptions;
+}
+
+// A background job whose whole result arrives at the end.
+function startJob(kind: string, work: (job: Job<unknown>) => Promise<unknown>): Job<unknown> {
+  const job = createJob<unknown>(kind);
+  work(job)
+    .then((result) => {
+      job.result = result;
+      finishJob(job, "completed");
+    })
+    .catch((e: Error) => finishJob(job, "failed", e.message));
+  return job;
 }
 
 function startCrawl(url: string, opts: CrawlOptions): Job<ScrapeDocument> {
@@ -201,6 +214,33 @@ async function routeApi(req: IncomingMessage, res: ServerResponse, url: URL, pat
   } else if (method === "POST" && p === "/crawl") {
     const job = startCrawl(requireString(body, "url"), body as CrawlOptions);
     send(res, 200, { success: true, id: job.id, url: `/v1/crawl/${job.id}` });
+  } else if (method === "POST" && p === "/llmstxt") {
+    const target = requireString(body, "url");
+    const job = startJob("llmstxt", (j) =>
+      generateLlmsTxt(target, {
+        maxUrls: body.maxUrls as number | undefined,
+        showFullText: !!body.showFullText,
+        signal: j.controller.signal,
+        onPage: (n, total) => ((j.completed = n), (j.total = total)),
+      }),
+    );
+    send(res, 200, { success: true, id: job.id, url: `/v1/llmstxt/${job.id}` });
+  } else if (method === "POST" && p === "/deep-research") {
+    const question = typeof body.query === "string" ? body.query : requireString(body, "question");
+    const job = startJob("research", () => research(question, { maxSources: (body.maxUrls ?? body.maxSources) as number | undefined }));
+    send(res, 200, { success: true, id: job.id, url: `/v1/deep-research/${job.id}` });
+  } else if ((method === "GET" || method === "DELETE") && /^\/(llmstxt|deep-research)\/[\w-]+$/.test(p)) {
+    const id = p.split("/").pop()!;
+    if (method === "DELETE") {
+      const ok = cancelJob(id);
+      send(res, ok ? 200 : 404, { success: ok, status: ok ? "cancelled" : "not found" });
+      return;
+    }
+    const job = getJob(id);
+    if (!job) throw new HttpError(404, "no such job");
+    const r = job.result as Record<string, unknown> | undefined;
+    const data = job.kind === "research" && r ? { finalAnalysis: r.answer, sources: r.sources, model: r.model } : (r ?? {});
+    send(res, 200, { success: true, id: job.id, status: job.status, data, errors: job.errors, expiresAt: job.expiresAt });
   } else if ((method === "GET" || method === "DELETE") && /^\/(crawl|batch\/scrape)\/[\w-]+$/.test(p)) {
     const id = p.split("/").pop()!;
     if (method === "DELETE") {

@@ -202,6 +202,15 @@ test("REST: /v1/extract, /v1/research, /v1/search, and a refusal is HTTP 422", a
     const r = await post("/v1/research", { question: "What do widgets cost?" });
     assert.equal(r.status, 200);
     assert.match((r.body.data as { answer: string }).answer, /\[1\]/);
+    const job = await post("/v1/deep-research", { query: "What do widgets cost?" });
+    let dr: Record<string, any> = {};
+    for (let i = 0; i < 100 && dr.status !== "completed"; i++) {
+      await new Promise((res) => setTimeout(res, 50));
+      dr = (await (await fetch(`${apiBase}/v1/deep-research/${job.body.id}`)).json()) as Record<string, any>;
+    }
+    assert.equal(dr.status, "completed");
+    assert.match(dr.data.finalAnalysis, /\[1\]/);
+    assert.equal(dr.data.sources.length, 2);
     const s = await post("/v1/search", { query: "widgets", limit: 1 });
     assert.equal((s.body.data as unknown[]).length, 1);
     const refused = await post("/v1/scrape", { url: base + "/widgets", formats: ["json"], render: "never", jsonOptions: { prompt: "PLEASE-REFUSE" } });
