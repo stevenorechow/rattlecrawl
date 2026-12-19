@@ -1,0 +1,175 @@
+// Copyright 2026 rattlecrawl contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Link targets: resolving a reference against the page's URL, and escaping it for Markdown. In plain Rattle,
+//! and every function is `#[total]`: the prover checks that it never panics, overflows or indexes out of
+//! bounds, and that it returns, on any arguments.
+
+#![dialect(Rattle)]
+
+use super::text::{is_alnum, is_alpha};
+
+/// The length of the scheme of `url`, with its ":", or 0 if it has none.
+#[total]
+pub fn scheme_length(url: &[u8]) -> usize
+    ensures { result ≤ length url.now }
+{
+    if url.len() == 0 || !is_alpha(url[0]) {
+        return 0;
+    }
+    let mut i = 1;
+    while i < url.len() {
+        let c = url[i];
+        if c == b':' {
+            return i + 1;
+        }
+        if !(is_alnum(c) || c == b'+' || c == b'-' || c == b'.') {
+            return 0;
+        }
+        i += 1;
+    }
+    0
+}
+
+/// Appends a URL's byte, escaped so that the URL stays one Markdown link target.
+#[total]
+pub fn push_url_byte(out: &mut Vec<u8>, c: u8) {
+    if c == b' ' {
+        out.extend_from_slice(b"%20");
+    } else if c == b'(' {
+        out.extend_from_slice(b"%28");
+    } else if c == b')' {
+        out.extend_from_slice(b"%29");
+    } else if c == b'<' {
+        out.extend_from_slice(b"%3C");
+    } else if c == b'>' {
+        out.extend_from_slice(b"%3E");
+    } else if c == b'\n' || c == b'\r' || c == b'\t' {
+        // Browsers drop these from URLs.
+    } else {
+        out.push(c);
+    }
+}
+
+/// Appends bytes[start..end), escaped. A range past the end of `bytes` is cut at the end.
+#[total]
+pub fn push_url_bytes(out: &mut Vec<u8>, bytes: &[u8], start: usize, end: usize) {
+    let end = if end < bytes.len() { end } else { bytes.len() };
+    let mut i = start;
+    while i < end {
+        push_url_byte(out, bytes[i]);
+        i += 1;
+    }
+}
+
+/// Appends `reference` resolved against `base`. This follows RFC 3986's resolution, except that it doesn't
+/// normalize percent-encoding or case.
+#[total]
+pub fn push_resolved(base: &[u8], reference: &[u8], out: &mut Vec<u8>) {
+    let ref_len = reference.len();
+    let ref_scheme = scheme_length(reference);
+    let base_scheme = scheme_length(base);
+    if ref_scheme > 0 || base_scheme == 0 {
+        push_url_bytes(out, reference, 0, ref_len);
+        return;
+    }
+    // The base's parts: [0, authority_end) is "scheme://host", then the path, then "?query", then "#fragment".
+    let mut authority_end = base_scheme;
+    if authority_end + 1 < base.len() && base[authority_end] == b'/' && base[authority_end + 1] == b'/' {
+        authority_end += 2;
+        while authority_end < base.len() && base[authority_end] != b'/' && base[authority_end] != b'?'
+            && base[authority_end] != b'#'
+        {
+            authority_end += 1;
+        }
+    }
+    let mut path_end = authority_end;
+    while path_end < base.len() && base[path_end] != b'?' && base[path_end] != b'#' {
+        path_end += 1;
+    }
+    let mut query_end = path_end;
+    while query_end < base.len() && base[query_end] != b'#' {
+        query_end += 1;
+    }
+
+    if ref_len >= 2 && reference[0] == b'/' && reference[1] == b'/' {
+        // "//host/path": the base's scheme.
+        out.extend_from_slice(&base[..base_scheme]);
+        push_url_bytes(out, reference, 0, ref_len);
+        return;
+    }
+    if ref_len >= 1 && reference[0] == b'?' {
+        out.extend_from_slice(&base[..path_end]);
+        push_url_bytes(out, reference, 0, ref_len);
+        return;
+    }
+    if ref_len >= 1 && reference[0] == b'#' {
+        out.extend_from_slice(&base[..query_end]);
+        push_url_bytes(out, reference, 0, ref_len);
+        return;
+    }
+    // A path. Join it to the base's folder, then remove "." and ".." segments.
+    let mut path: Vec<u8> = Vec::new();
+    if ref_len >= 1 && reference[0] == b'/' {
+        // From the root.
+    } else {
+        // The base's folder is [authority_end, folder_end): up to its last "/", or empty if it has none.
+        let mut folder_end = authority_end;
+        let mut k = authority_end;
+        while k < path_end {
+            if base[k] == b'/' {
+                folder_end = k + 1;
+            }
+            k += 1;
+        }
+        if folder_end == authority_end {
+            path.push(b'/');
+        } else {
+            path.extend_from_slice(&base[authority_end..folder_end]);
+        }
+    }
+    // The reference's path ends at its "?" or "#".
+    let mut ref_path_end = 0;
+    while ref_path_end < ref_len && reference[ref_path_end] != b'?' && reference[ref_path_end] != b'#' {
+        ref_path_end += 1;
+    }
+    path.extend_from_slice(&reference[..ref_path_end]);
+
+    out.extend_from_slice(&base[..authority_end]);
+    // Copy the path segment by segment: the pieces between "/"s, after a leading "/". `starts` holds where each
+    // written segment starts in `out`.
+    let mut starts: Vec<usize> = Vec::new();
+    let p = path.as_slice();
+    let plen = p.len();
+    if plen == 0 {
+        out.push(b'/');
+    } else {
+        let mut seg_start = if p[0] == b'/' { 1 } else { 0 };
+        let mut j = seg_start;
+        while j <= plen {
+            if j == plen || p[j] == b'/' {
+                let seg_len = j - seg_start;
+                let last = j == plen;
+                if seg_len == 1 && p[seg_start] == b'.' {
+                    if last {
+                        out.push(b'/');
+                    }
+                } else if seg_len == 2 && p[seg_start] == b'.' && p[seg_start + 1] == b'.' {
+                    if let Some(s) = starts.pop() {
+                        out.truncate(s);
+                    }
+                    if last {
+                        out.push(b'/');
+                    }
+                } else {
+                    starts.push(out.len());
+                    out.push(b'/');
+                    push_url_bytes(out, p, seg_start, j);
+                }
+                seg_start = j + 1;
+            }
+            j += 1;
+        }
+    }
+    push_url_bytes(out, reference, ref_path_end, ref_len);
+}

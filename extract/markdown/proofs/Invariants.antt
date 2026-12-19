@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.markdown.crate.given use
-    entities-bytes_equal-given, entities-decode_entity-given, entities-push_decoded-given
+    entities-bytes_equal-given, entities-decode_entity-given, entities-push_decoded-given,
+    text-contains_ignoring_case-given, text-equals_ignoring_case-given, text-is_boilerplate-given, url-scheme_length-given, url-push_url_bytes-given, url-push_resolved-given, text-push_decimal-given, scan-parse_attrs-given, scan-find_end_tag-given, scan-find-given
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
@@ -28,6 +29,95 @@ entities-decode_entity = record {
 -- The end is clamped to the input, so every index below it is in bounds.
 abbrev pub entities-push_decoded {𝓁} : entities-push_decoded-given {𝓁, _}
 entities-push_decoded = record {
+  loop-i = λ now. now.end ≤ length now.input.now;
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+-- The range is exactly as long as the word, and lies inside the input.
+abbrev pub text-equals_ignoring_case {𝓁} : text-equals_ignoring_case-given {𝓁, _}
+text-equals_ignoring_case = record {
+  loop-i = λ now. now.i ≤ length now.word.now × now.start + length now.word.now ≡ now.end × now.end ≤ length now.input.now;
+  loop-i-measure = λ now. length now.word - now.i;
+}
+
+-- The outer loop moves i up to end; the inner one compares at most n bytes, all before end.
+abbrev pub text-contains_ignoring_case {𝓁} : text-contains_ignoring_case-given {𝓁, _}
+text-contains_ignoring_case = record {
+  loop-i = λ now. now.end ≤ length now.input.now × now.n ≡ length now.word.now;
+  loop-i-measure = λ now. now.end + 1 - now.i;
+  loop-j = λ now. now.j ≤ now.n × now.n ≡ length now.word.now × now.i + now.n ≤ now.end × now.end ≤ length now.input.now;
+  loop-j-measure = λ now. now.n - now.j;
+}
+
+-- Every word ends before i, and i stays inside the input.
+abbrev pub text-is_boilerplate {𝓁} : text-is_boilerplate-given {𝓁, _}
+text-is_boilerplate = record {
+  loop-i = λ now. now.end ≤ length now.input.now;
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub url-scheme_length {𝓁} : url-scheme_length-given {𝓁, _}
+url-scheme_length = record {
+  loop-i = λ now. 1 ≤ now.i;
+  loop-i-measure = λ now. length now.url - now.i;
+}
+
+abbrev pub url-push_url_bytes {𝓁} : url-push_url_bytes-given {𝓁, _}
+url-push_url_bytes = record {
+  loop-i = λ now. now.end ≤ length now.bytes.now;
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub url-push_resolved {𝓁} : url-push_resolved-given {𝓁, _}
+url-push_resolved = record {
+  loop-authority_end = λ now. now.authority_end ≤ length now.base.now;
+  loop-authority_end-measure = λ now. length now.base - now.authority_end;
+  loop-path_end = λ now. now.authority_end ≤ now.path_end × now.path_end ≤ length now.base.now;
+  loop-path_end-measure = λ now. length now.base - now.path_end;
+  loop-query_end = λ now. now.authority_end ≤ now.path_end × now.path_end ≤ now.query_end × now.query_end ≤ length now.base.now;
+  loop-query_end-measure = λ now. length now.base - now.query_end;
+  loop-k = λ now. now.authority_end ≤ now.folder_end × now.folder_end ≤ now.k × now.k ≤ now.path_end × now.path_end ≤ length now.base.now;
+  loop-k-measure = λ now. now.path_end - now.k;
+  loop-ref_path_end = λ now. now.ref_path_end ≤ length now.reference.now × now.authority_end ≤ length now.base.now;
+  loop-ref_path_end-measure = λ now. length now.reference - now.ref_path_end;
+  loop-j = λ now. now.seg_start ≤ now.j × now.j ≤ now.plen + 1 × now.plen ≡ length now.p.now;
+  loop-j-measure = λ now. now.plen + 1 - now.j;
+}
+
+abbrev pub text-push_decimal {𝓁} : text-push_decimal-given {𝓁, _}
+text-push_decimal = record {
+  loop-place = λ now. now.place ≤ 1000000000;
+  loop-place-measure = λ now. now.place;
+}
+
+abbrev pub scan-parse_attrs {𝓁} : scan-parse_attrs-given {𝓁, _}
+scan-parse_attrs = record {
+  loop-i = λ now. now.end ≤ length now.input.now;
+  loop-i-measure = λ now. now.end - now.i;
+  loop-i-2 = λ now. now.pass_start ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-2-measure = λ now. now.end - now.i;
+  loop-i-3 = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-3-measure = λ now. now.end - now.i;
+  loop-i-4 = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-4-measure = λ now. now.end - now.i;
+  loop-i-then-input-eq61 = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-then-input-eq61-measure = λ now. now.end - now.i;
+  loop-i-then-input-eq39 = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-then-input-eq39-measure = λ now. now.end - now.i;
+  loop-i-else-i-end = λ now. now.pass_start ≤ now.name_start × now.name_start ≤ now.name_end × now.name_end ≤ now.i × now.i ≤ now.end × now.end ≤ length now.input.now;
+  loop-i-else-i-end-measure = λ now. now.end - now.i;
+}
+
+abbrev pub scan-find_end_tag {𝓁} : scan-find_end_tag-given {𝓁, _}
+scan-find_end_tag = record {
+  loop-i = λ now. now.limit ≤ length now.input.now × now.name_start ≤ now.name_end × now.name_end ≤ length now.input.now × now.n ≡ now.name_end - now.name_start;
+  loop-i-measure = λ now. now.limit - now.i;
+  loop-k = λ now. now.k ≤ now.n × now.i + 2 + now.n ≤ now.limit × now.limit ≤ length now.input.now × now.name_start ≤ now.name_end × now.name_end ≤ length now.input.now × now.n ≡ now.name_end - now.name_start;
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub scan-find {𝓁} : scan-find-given {𝓁, _}
+scan-find = record {
   loop-i = λ now. now.end ≤ length now.input.now;
   loop-i-measure = λ now. now.end - now.i;
 }
