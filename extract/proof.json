@@ -1,0 +1,24 @@
+{
+  "binary_sha256": "3bc78dd2fd77092e976393ff53338039b996ce3211f5e3591674456eddca4d0b",
+  "verified_at": "2026-12-19T12:42:49Z",
+  "build": "cd extract && bazel build //cli:rattlecrawl_extract (o3; the binary is the verdict step's output)",
+  "compiler": {
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "note": "rattle/build/stage2/rattle from ./bootstrap.sh. Later stages rebuild the same source; the rattle executable is trusted, not verified, at every stage."
+  },
+  "sources_sha256": {
+    "extract/markdown/src/lib.rt": "e2226c93c8b5f7456222e74385d55c7372d25e2caa9d4ef469b03bf8ec1ed528",
+    "extract/cli/src/main.rt": "c002f260ed9db21eb18d42cccbc55ec98d44d97331f70aa37e1e53f3b6f4ea66"
+  },
+  "proved": [
+    "No undefined behaviour on any input: no out-of-bounds access, use after free or other memory-safety violation (Rust dialect; whole-program verdict).",
+    "Rattle's logic and the standard library crates it uses (core, os, heap, alloc, std) were proved in the same build; no precomputed proof results were taken."
+  ],
+  "not_proved": [
+    "That the output is correct Markdown. A differential test checks that instead: byte-identical to the TypeScript extractor on 4,112 inputs.",
+    "That it never aborts. In the Rust dialect, overflow, a bad index or a failed unwrap abort the process; the host then falls back to TypeScript.",
+    "That it terminates, or any bound on time or memory. Running out of stack or heap may abort."
+  ],
+  "axioms": "none: no foreign code, so no NAME.verdict.axioms file",
+  "trusted": "AnTT, the front end, the machine model, the rattle executable and Bazel; see rattle/docs/THREAT_MODEL.md"
+}
