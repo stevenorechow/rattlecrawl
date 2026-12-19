@@ -1,0 +1,248 @@
+// Copyright 2026 rattlecrawl contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The converter's state, and the first of its functions in plain Rattle.
+
+#![dialect(Rattle)]
+
+use super::*;
+use super::entities::decode_entity;
+use super::scan::Attrs;
+
+#[derive(Clone, Copy, Drop)]
+pub struct Frame {
+    pub tag: u8,
+    pub flags: u32,
+    // Where the element's pending marker starts, as a length of `pending_open`.
+    pub mark: usize,
+    // The href's range in the input, for a link.
+    pub start: usize,
+    pub end: usize,
+    // Rows of a table, cells of a row, items of an ordered list.
+    pub count: u32,
+    // The index of the frame of this row's table, or of this cell's row.
+    pub parent: usize,
+}
+
+#[derive(Drop)]
+pub struct State<'a> {
+    pub input: &'a [u8],
+    pub base: &'a [u8],
+    pub mode: u8,
+    pub main_only: bool,
+    // The first pass's counts.
+    pub mains: usize,
+    pub articles: usize,
+    pub tables: Vec<u8>,
+    pub table_stack: Vec<usize>,
+    // The second pass.
+    pub table_index: usize,
+    pub out: Vec<u8>,
+    pub pending_open: Vec<u8>,
+    pub stack: Vec<Frame>,
+    pub depth: usize,
+    pub attrs: Attrs,
+    // Newlines owed before the next content: 0, 1 or 2.
+    pub pending: u8,
+    pub at_line_start: bool,
+    pub space_pending: bool,
+    // Whether the pending marker is a list item's, which takes one less level of indent.
+    pub item_pending: bool,
+    pub root_open: usize,
+    pub skip_open: usize,
+    pub pre_depth: usize,
+    pub pre_start: bool,
+    pub quote_depth: usize,
+    pub list_depth: usize,
+    pub cell_depth: usize,
+    pub heading_open: usize,
+    pub bold_open: usize,
+    pub italic_open: usize,
+    pub code_open: usize,
+}
+
+/// Asks for `n` newlines before the next content. Inside a heading or a table cell, a break is a space.
+#[total]
+pub fn request_break(s: &mut State, n: u8) {
+    if s.pre_depth > 0 {
+        return;
+    }
+    if s.cell_depth > 0 || s.heading_open > 0 {
+        s.space_pending = true;
+        return;
+    }
+    if s.pending < n {
+        s.pending = n;
+    }
+}
+
+/// The first pass's view of a start tag.
+#[total]
+pub fn count_start_tag(s: &mut State, tag: u8) {
+    if tag == T_MAIN || s.attrs.role_main {
+        // A count can't reach usize::MAX, as each tag is at least 2 bytes of input.
+        if s.mains < usize::MAX {
+            s.mains += 1;
+        }
+    }
+    if tag == T_ARTICLE {
+        if s.articles < usize::MAX {
+            s.articles += 1;
+        }
+    }
+    if tag == T_TABLE {
+        let mut k = 0;
+        while k < s.table_stack.len() {
+            // Every index on table_stack is one of tables', so these guards never fail.
+            let index = s.table_stack[k];
+            if index < s.tables.len() {
+                s.tables[index] |= TABLE_NESTED;
+            }
+            k += 1;
+        }
+        if s.table_stack.len() < MAX_TABLE_DEPTH {
+            s.table_stack.push(s.tables.len());
+        }
+        s.tables.push(0);
+    } else if (tag == T_TH || tag == T_THEAD || tag == T_CAPTION) && s.table_stack.len() > 0 {
+        let index = s.table_stack[s.table_stack.len() - 1];
+        if index < s.tables.len() {
+            s.tables[index] |= TABLE_HEADED;
+        }
+    }
+}
+
+#[total]
+pub fn visible(s: &State) -> bool {
+    (s.mode == MODE_BODY || s.root_open > 0) && s.skip_open == 0
+}
+
+#[total]
+pub fn write_prefix(s: &mut State) {
+    let mut q = 0;
+    while q < s.quote_depth {
+        s.out.extend_from_slice(b"> ");
+        q += 1;
+    }
+    let mut indent = s.list_depth;
+    if s.item_pending && indent > 0 {
+        indent -= 1;
+    }
+    let mut k = 0;
+    while k < indent {
+        s.out.extend_from_slice(b"  ");
+        k += 1;
+    }
+}
+
+/// Writes the owed newlines and the line's prefix, if a line has to start.
+#[total]
+pub fn begin_line(s: &mut State) {
+    if s.pending > 0 {
+        if s.out.len() > 0 {
+            let mut k = 0;
+            while k < s.pending {
+                s.out.push(b'\n');
+                k += 1;
+            }
+        }
+        s.pending = 0;
+        s.at_line_start = true;
+    }
+    if s.at_line_start {
+        write_prefix(s);
+        s.at_line_start = false;
+        s.space_pending = false;
+    }
+}
+
+/// Gets ready to write content: the owed newlines, the prefix or a space, and pending markers.
+#[total]
+pub fn ensure_content(s: &mut State) {
+    if s.pending > 0 || s.at_line_start {
+        begin_line(s);
+    } else if s.space_pending {
+        s.out.push(b' ');
+    }
+    s.space_pending = false;
+    if s.pending_open.len() > 0 {
+        s.out.extend_from_slice(&s.pending_open);
+        s.pending_open.truncate(0);
+    }
+    s.item_pending = false;
+}
+
+/// Writes one byte of text, outside <pre>.
+#[total]
+pub fn emit_text_byte(s: &mut State, c: u8) {
+    if is_space(c) {
+        s.space_pending = true;
+        return;
+    }
+    ensure_content(s);
+    if c == b'|' && s.cell_depth > 0 {
+        s.out.push(b'\\');
+    }
+    s.out.push(c);
+}
+
+/// Writes one byte of text, inside <pre>.
+#[total]
+pub fn emit_pre_byte(s: &mut State, c: u8) {
+    if s.pre_start {
+        s.pre_start = false;
+        if c == b'\n' {
+            return;
+        }
+    }
+    if c == b'\r' {
+        return;
+    }
+    if c == b'\n' {
+        s.out.push(b'\n');
+        s.at_line_start = true;
+        return;
+    }
+    if s.at_line_start {
+        write_prefix(s);
+        s.at_line_start = false;
+    }
+    s.out.push(c);
+}
+
+#[total]
+pub fn on_text(s: &mut State, start: usize, end: usize) {
+    if !visible(s) {
+        return;
+    }
+    let input = s.input;
+    let end = if end < input.len() { end } else { input.len() };
+    let mut i = start;
+    while i < end {
+        let c = input[i];
+        if c == b'&' {
+            // Entities decode into this, one at a time.
+            let mut decoded: Vec<u8> = Vec::new();
+            let next = decode_entity(input, i, end, &mut decoded);
+            if next > i {
+                let mut k = 0;
+                while k < decoded.len() {
+                    if s.pre_depth > 0 {
+                        emit_pre_byte(s, decoded[k]);
+                    } else {
+                        emit_text_byte(s, decoded[k]);
+                    }
+                    k += 1;
+                }
+                i = next;
+                continue;
+            }
+        }
+        if s.pre_depth > 0 {
+            emit_pre_byte(s, c);
+        } else {
+            emit_text_byte(s, c);
+        }
+        i += 1;
+    }
+}

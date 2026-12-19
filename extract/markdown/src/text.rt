@@ -276,3 +276,55 @@ pub fn push_decimal(out: &mut Vec<u8>, n: u32) {
         place /= 10;
     }
 }
+
+#[total]
+pub fn is_void(tag: u8) -> bool {
+    tag == T_AREA || tag == T_BASE || tag == T_BR || tag == T_COL || tag == T_EMBED || tag == T_HR
+        || tag == T_IMG || tag == T_INPUT || tag == T_LINK || tag == T_META || tag == T_PARAM
+        || tag == T_SOURCE || tag == T_TRACK || tag == T_WBR
+}
+
+/// Elements whose content is raw text, up to their own end tag.
+#[total]
+pub fn is_raw_text(tag: u8) -> bool {
+    tag == T_SCRIPT || tag == T_STYLE || tag == T_TEXTAREA || tag == T_TITLE || tag == T_NOSCRIPT
+        || tag == T_XMP || tag == T_IFRAME || tag == T_NOEMBED || tag == T_NOFRAMES
+}
+
+/// Elements that are never content.
+#[total]
+pub fn is_always_skipped(tag: u8) -> bool {
+    tag == T_HEAD || tag == T_SCRIPT || tag == T_STYLE || tag == T_NOSCRIPT || tag == T_TEMPLATE
+        || tag == T_SVG || tag == T_MATH || tag == T_IFRAME || tag == T_CANVAS || tag == T_VIDEO
+        || tag == T_AUDIO || tag == T_OBJECT || tag == T_SELECT || tag == T_BUTTON || tag == T_TEXTAREA
+        || tag == T_TITLE || tag == T_DIALOG || tag == T_INPUT || tag == T_OPTION
+}
+
+#[total]
+pub fn is_heading(tag: u8) -> bool {
+    tag >= T_H1 && tag <= T_H6
+}
+
+/// Elements that close an open <p>.
+#[total]
+pub fn closes_paragraph(tag: u8) -> bool {
+    tag == T_P || tag == T_DIV || tag == T_UL || tag == T_OL || tag == T_TABLE || tag == T_PRE
+        || tag == T_BLOCKQUOTE || tag == T_SECTION || tag == T_ARTICLE || tag == T_HEADER || tag == T_FOOTER
+        || tag == T_NAV || tag == T_ASIDE || tag == T_MAIN || tag == T_FORM || tag == T_HR || tag == T_DL
+        || tag == T_FIGURE || tag == T_ADDRESS || tag == T_DETAILS || is_heading(tag)
+}
+
+/// How many newlines a block element puts around itself, or 0 for an inline element.
+#[total]
+pub fn block_break(tag: u8) -> u8 {
+    if tag == T_P || tag == T_SECTION || tag == T_ARTICLE || tag == T_MAIN || tag == T_HEADER || tag == T_FOOTER
+        || tag == T_NAV || tag == T_ASIDE || tag == T_FIGURE || tag == T_DETAILS || tag == T_ADDRESS
+        || tag == T_DL || tag == T_CENTER || tag == T_FIELDSET || tag == T_FORM || tag == T_CAPTION
+    {
+        return 2;
+    }
+    if tag == T_DIV || tag == T_DT || tag == T_DD || tag == T_LEGEND || tag == T_FIGCAPTION || tag == T_SUMMARY {
+        return 1;
+    }
+    0
+}

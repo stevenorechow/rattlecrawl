@@ -12,12 +12,18 @@
 mod entities;
 mod text;
 mod scan;
+mod state;
+use state::{
+    begin_line, count_start_tag, emit_pre_byte, emit_text_byte, ensure_content, on_text, request_break, visible,
+    write_prefix, Frame, State,
+};
 mod url;
 use scan::{empty_attrs, find, find_end_tag, parse_attrs, Attrs};
 use url::{push_resolved, push_url_byte, push_url_bytes, scheme_length};
 use text::{
     contains_ignoring_case, equals_ignoring_case, is_alnum, is_alpha, is_boilerplate, is_digit, is_space, lower,
-    push_decimal, starts_with_ignoring_case, tag_of,
+    block_break, closes_paragraph, is_always_skipped, is_heading, is_raw_text, is_void, push_decimal,
+    starts_with_ignoring_case, tag_of,
 };
 use entities::{bytes_equal, decode_entity, push_decoded};
 
@@ -158,59 +164,8 @@ const SKIP_NONE: u8 = 0;
 const SKIP_HARD: u8 = 1;
 const SKIP_SOFT: u8 = 2;
 
-#[derive(Clone, Copy)]
-struct Frame {
-    tag: u8,
-    flags: u32,
-    // Where the element's pending marker starts, as a length of `pending_open`.
-    mark: usize,
-    // The href's range in the input, for a link.
-    start: usize,
-    end: usize,
-    // Rows of a table, cells of a row, items of an ordered list.
-    count: u32,
-    // The index of the frame of this row's table, or of this cell's row.
-    parent: usize,
-}
-
 fn empty_frame() -> Frame {
     Frame { tag: 0, flags: 0, mark: 0, start: NONE, end: NONE, count: 0, parent: NONE }
-}
-
-struct State<'a> {
-    input: &'a [u8],
-    base: &'a [u8],
-    mode: u8,
-    main_only: bool,
-    // The first pass's counts.
-    mains: usize,
-    articles: usize,
-    tables: Vec<u8>,
-    table_stack: Vec<usize>,
-    // The second pass.
-    table_index: usize,
-    out: Vec<u8>,
-    pending_open: Vec<u8>,
-    stack: Vec<Frame>,
-    depth: usize,
-    attrs: Attrs,
-    // Newlines owed before the next content: 0, 1 or 2.
-    pending: u8,
-    at_line_start: bool,
-    space_pending: bool,
-    // Whether the pending marker is a list item's, which takes one less level of indent.
-    item_pending: bool,
-    root_open: usize,
-    skip_open: usize,
-    pre_depth: usize,
-    pre_start: bool,
-    quote_depth: usize,
-    list_depth: usize,
-    cell_depth: usize,
-    heading_open: usize,
-    bold_open: usize,
-    italic_open: usize,
-    code_open: usize,
 }
 
 fn new_state<'a>(input: &'a [u8], base: &'a [u8], mode: u8, main_only: bool) -> State<'a> {
@@ -250,85 +205,6 @@ fn new_state<'a>(input: &'a [u8], base: &'a [u8], mode: u8, main_only: bool) -> 
         bold_open: 0,
         italic_open: 0,
         code_open: 0,
-    }
-}
-
-// ---- Characters ----
-
-fn is_void(tag: u8) -> bool {
-    tag == T_AREA || tag == T_BASE || tag == T_BR || tag == T_COL || tag == T_EMBED || tag == T_HR
-        || tag == T_IMG || tag == T_INPUT || tag == T_LINK || tag == T_META || tag == T_PARAM
-        || tag == T_SOURCE || tag == T_TRACK || tag == T_WBR
-}
-
-/// Elements whose content is raw text, up to their own end tag.
-fn is_raw_text(tag: u8) -> bool {
-    tag == T_SCRIPT || tag == T_STYLE || tag == T_TEXTAREA || tag == T_TITLE || tag == T_NOSCRIPT
-        || tag == T_XMP || tag == T_IFRAME || tag == T_NOEMBED || tag == T_NOFRAMES
-}
-
-/// Elements that are never content.
-fn is_always_skipped(tag: u8) -> bool {
-    tag == T_HEAD || tag == T_SCRIPT || tag == T_STYLE || tag == T_NOSCRIPT || tag == T_TEMPLATE
-        || tag == T_SVG || tag == T_MATH || tag == T_IFRAME || tag == T_CANVAS || tag == T_VIDEO
-        || tag == T_AUDIO || tag == T_OBJECT || tag == T_SELECT || tag == T_BUTTON || tag == T_TEXTAREA
-        || tag == T_TITLE || tag == T_DIALOG || tag == T_INPUT || tag == T_OPTION
-}
-
-fn is_heading(tag: u8) -> bool {
-    tag >= T_H1 && tag <= T_H6
-}
-
-/// Elements that close an open <p>.
-fn closes_paragraph(tag: u8) -> bool {
-    tag == T_P || tag == T_DIV || tag == T_UL || tag == T_OL || tag == T_TABLE || tag == T_PRE
-        || tag == T_BLOCKQUOTE || tag == T_SECTION || tag == T_ARTICLE || tag == T_HEADER || tag == T_FOOTER
-        || tag == T_NAV || tag == T_ASIDE || tag == T_MAIN || tag == T_FORM || tag == T_HR || tag == T_DL
-        || tag == T_FIGURE || tag == T_ADDRESS || tag == T_DETAILS || is_heading(tag)
-}
-
-/// How many newlines a block element puts around itself, or 0 for an inline element.
-fn block_break(tag: u8) -> u8 {
-    if tag == T_P || tag == T_SECTION || tag == T_ARTICLE || tag == T_MAIN || tag == T_HEADER || tag == T_FOOTER
-        || tag == T_NAV || tag == T_ASIDE || tag == T_FIGURE || tag == T_DETAILS || tag == T_ADDRESS
-        || tag == T_DL || tag == T_CENTER || tag == T_FIELDSET || tag == T_FORM || tag == T_CAPTION
-    {
-        return 2;
-    }
-    if tag == T_DIV || tag == T_DT || tag == T_DD || tag == T_LEGEND || tag == T_FIGCAPTION || tag == T_SUMMARY {
-        return 1;
-    }
-    0
-}
-
-// ---- Entities ----
-
-// ---- URLs ----
-
-// ---- The tokenizer ----
-
-/// The first pass's view of a start tag.
-fn count_start_tag(s: &mut State, tag: u8) {
-    if tag == T_MAIN || s.attrs.role_main {
-        s.mains += 1;
-    }
-    if tag == T_ARTICLE {
-        s.articles += 1;
-    }
-    if tag == T_TABLE {
-        let mut k = 0;
-        while k < s.table_stack.len() {
-            let index = s.table_stack[k];
-            s.tables[index] |= TABLE_NESTED;
-            k += 1;
-        }
-        if s.table_stack.len() < MAX_TABLE_DEPTH {
-            s.table_stack.push(s.tables.len());
-        }
-        s.tables.push(0);
-    } else if (tag == T_TH || tag == T_THEAD || tag == T_CAPTION) && s.table_stack.len() > 0 {
-        let index = s.table_stack[s.table_stack.len() - 1];
-        s.tables[index] |= TABLE_HEADED;
     }
 }
 
@@ -411,149 +287,6 @@ fn walk(s: &mut State, pass: u8) {
         // A "<" that starts no tag is text.
         if pass == 2 {
             on_text(s, i, i + 1);
-        }
-        i += 1;
-    }
-}
-
-// ---- The writer ----
-
-fn visible(s: &State) -> bool {
-    (s.mode == MODE_BODY || s.root_open > 0) && s.skip_open == 0
-}
-
-/// Asks for `n` newlines before the next content. Inside a heading or a table cell, a break is a space.
-fn request_break(s: &mut State, n: u8) {
-    if s.pre_depth > 0 {
-        return;
-    }
-    if s.cell_depth > 0 || s.heading_open > 0 {
-        s.space_pending = true;
-        return;
-    }
-    if s.pending < n {
-        s.pending = n;
-    }
-}
-
-fn write_prefix(s: &mut State) {
-    let mut q = 0;
-    while q < s.quote_depth {
-        s.out.extend_from_slice(b"> ");
-        q += 1;
-    }
-    let mut indent = s.list_depth;
-    if s.item_pending && indent > 0 {
-        indent -= 1;
-    }
-    let mut k = 0;
-    while k < indent {
-        s.out.extend_from_slice(b"  ");
-        k += 1;
-    }
-}
-
-/// Writes the owed newlines and the line's prefix, if a line has to start.
-fn begin_line(s: &mut State) {
-    if s.pending > 0 {
-        if s.out.len() > 0 {
-            let mut k = 0;
-            while k < s.pending {
-                s.out.push(b'\n');
-                k += 1;
-            }
-        }
-        s.pending = 0;
-        s.at_line_start = true;
-    }
-    if s.at_line_start {
-        write_prefix(s);
-        s.at_line_start = false;
-        s.space_pending = false;
-    }
-}
-
-/// Gets ready to write content: the owed newlines, the prefix or a space, and pending markers.
-fn ensure_content(s: &mut State) {
-    if s.pending > 0 || s.at_line_start {
-        begin_line(s);
-    } else if s.space_pending {
-        s.out.push(b' ');
-    }
-    s.space_pending = false;
-    if s.pending_open.len() > 0 {
-        s.out.extend_from_slice(&s.pending_open);
-        s.pending_open.truncate(0);
-    }
-    s.item_pending = false;
-}
-
-/// Writes one byte of text, outside <pre>.
-fn emit_text_byte(s: &mut State, c: u8) {
-    if is_space(c) {
-        s.space_pending = true;
-        return;
-    }
-    ensure_content(s);
-    if c == b'|' && s.cell_depth > 0 {
-        s.out.push(b'\\');
-    }
-    s.out.push(c);
-}
-
-/// Writes one byte of text, inside <pre>.
-fn emit_pre_byte(s: &mut State, c: u8) {
-    if s.pre_start {
-        s.pre_start = false;
-        if c == b'\n' {
-            return;
-        }
-    }
-    if c == b'\r' {
-        return;
-    }
-    if c == b'\n' {
-        s.out.push(b'\n');
-        s.at_line_start = true;
-        return;
-    }
-    if s.at_line_start {
-        write_prefix(s);
-        s.at_line_start = false;
-    }
-    s.out.push(c);
-}
-
-fn on_text(s: &mut State, start: usize, end: usize) {
-    if !visible(s) {
-        return;
-    }
-    let input = s.input;
-    let mut i = start;
-    while i < end {
-        let c = input[i];
-        if c == b'&' {
-            // Entities decode into this, one at a time.
-            let mut decoded: Vec<u8> = Vec::new();
-            let next = decode_entity(input, i, end, &mut decoded);
-            if next > i {
-                let mut k = 0;
-                while k < decoded.len() {
-                    if s.pre_depth > 0 {
-                        emit_pre_byte(s, decoded[k]);
-                    } else {
-                        emit_text_byte(s, decoded[k]);
-                    }
-                    k += 1;
-                }
-                i = next;
-                continue;
-            }
-        }
-        if s.pre_depth > 0 {
-            emit_pre_byte(s, c);
-        } else {
-            emit_text_byte(s, c);
         }
         i += 1;
     }

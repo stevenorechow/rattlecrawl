@@ -3,7 +3,7 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.markdown.crate.given use
     entities-bytes_equal-given, entities-decode_entity-given, entities-push_decoded-given,
-    text-contains_ignoring_case-given, text-equals_ignoring_case-given, text-is_boilerplate-given, url-scheme_length-given, url-push_url_bytes-given, url-push_resolved-given, text-push_decimal-given, scan-parse_attrs-given, scan-find_end_tag-given, scan-find-given
+    text-contains_ignoring_case-given, text-equals_ignoring_case-given, text-is_boilerplate-given, url-scheme_length-given, url-push_url_bytes-given, url-push_resolved-given, text-push_decimal-given, scan-parse_attrs-given, scan-find_end_tag-given, scan-find-given, state-count_start_tag-given, state-write_prefix-given, state-begin_line-given, state-on_text-given
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
@@ -120,4 +120,32 @@ abbrev pub scan-find {𝓁} : scan-find-given {𝓁, _}
 scan-find = record {
   loop-i = λ now. now.end ≤ length now.input.now;
   loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub state-count_start_tag {𝓁} : state-count_start_tag-given {𝓁, _}
+state-count_start_tag = record {
+  loop-k = λ now. now.k ≤ length now.s.old.table_stack;
+  loop-k-measure = λ now. length now.s.table_stack - now.k;
+}
+
+abbrev pub state-write_prefix {𝓁} : state-write_prefix-given {𝓁, _}
+state-write_prefix = record {
+  loop-q = λ now. now.q ≤ now.s.old.quote_depth;
+  loop-q-measure = λ now. now.s.quote_depth - now.q;
+  loop-k = λ now. now.k ≤ now.indent;
+  loop-k-measure = λ now. now.indent - now.k;
+}
+
+abbrev pub state-begin_line {𝓁} : state-begin_line-given {𝓁, _}
+state-begin_line = record {
+  loop-k = λ now. now.k ≤ now.s.old.pending;
+  loop-k-measure = λ now. now.s.pending - now.k;
+}
+
+abbrev pub state-on_text {𝓁} : state-on_text-given {𝓁, _}
+state-on_text = record {
+  loop-i = λ now. now.end ≤ length now.input.now;
+  loop-i-measure = λ now. now.end - now.i;
+  loop-k = λ now. now.k ≤ length now.decoded × now.i < now.next × now.i < now.end × now.end ≤ length now.input.now;
+  loop-k-measure = λ now. length now.decoded - now.k;
 }
