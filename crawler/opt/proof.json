@@ -1,23 +1,27 @@
 {
-  "binary_sha256": "3bc78dd2fd77092e976393ff53338039b996ce3211f5e3591674456eddca4d0b",
-  "verified_at": "2026-12-19T13:02:32Z",
+  "binary_sha256": "0e9f8f5dec20d74af0dd6dd3c9ab0196af005e36ad191bec61873376ff2fc945",
+  "verified_at": "2026-12-19T13:04:44Z",
   "build": "cd extract && bazel build //cli:rattlecrawl_extract (o3; the binary is the verdict step's output). Log: extract/proof.log",
   "compiler": {
     "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
-    "note": "rattle/build/rattle, the final compiler from ./bootstrap.sh (stages 4 and 5 equal). An earlier run with the stage-2 compiler (sha256 3afba12bb911d519...) proved the same sources and produced the same binary. The rattle executable is trusted, not verified."
+    "note": "rattle/build/rattle, the final compiler from ./bootstrap.sh (stages 4 and 5 equal). The rattle executable is trusted, not verified."
   },
   "sources_sha256": {
-    "extract/markdown/src/lib.rt": "e2226c93c8b5f7456222e74385d55c7372d25e2caa9d4ef469b03bf8ec1ed528",
+    "extract/markdown/src/lib.rt": "f443696e594b8d7068a5762d082fd0d251a2c49bc713e9168bb8cb9e5e06d8f2",
+    "extract/markdown/src/entities.rt": "5d9557769896265b936159c2070d26b4a10fb23d30de2786279de35092703f6d",
+    "extract/markdown/proofs/Lib.antt": "2424b0c1ff7beb7598c10cd1ad5c12ba502e3e56764f34bdae0fcb9377bf81a4",
+    "extract/markdown/proofs/Invariants.antt": "5572c5ab37f8eec81d6e3b4a0596b84e16eba551242f1e5a84c62606696186a1",
     "extract/cli/src/main.rt": "c002f260ed9db21eb18d42cccbc55ec98d44d97331f70aa37e1e53f3b6f4ea66"
   },
   "proved": [
-    "No undefined behaviour on any input: no out-of-bounds access, use after free or other memory-safety violation (Rust dialect; whole-program verdict).",
+    "No undefined behaviour on any input: no out-of-bounds access, use after free or other memory-safety violation (whole-program verdict).",
+    "Character-reference decoding is total: the #[total] functions in extract/markdown/src/entities.rt (bytes_equal, entity, push_code_point, decode_entity, push_decoded, is_alnum) never panic, overflow or index out of bounds, and always return, on any arguments. They have no requires.",
     "Rattle's logic and the standard library crates it uses (core, os, heap, alloc, std) were proved in the same build; no precomputed proof results were taken."
   ],
   "not_proved": [
     "That the output is correct Markdown. A differential test checks that instead: byte-identical to the TypeScript extractor on 4,056 distinct inputs (10 real pages and 18 hostile cases in both modes, and 4,000 random documents of 20-420 fragments each).",
-    "That it never aborts. In the Rust dialect, overflow, a bad index or a failed unwrap abort the process; the host then falls back to TypeScript.",
-    "That it terminates, or any bound on time or memory. Running out of stack or heap may abort."
+    "That the rest of the converter never aborts. Outside entities.rt it is in Rattle's Rust dialect, where an overflow, a bad index or a failed unwrap aborts the process; the host then falls back to TypeScript.",
+    "That the whole converter terminates, or any bound on time or memory. Running out of stack or heap may abort."
   ],
   "axioms": "none: no foreign code, so no NAME.verdict.axioms file",
   "trusted": "AnTT, the front end, the machine model, the rattle executable and Bazel; see rattle/docs/THREAT_MODEL.md"

@@ -47,3 +47,24 @@ INFO: Build completed successfully, 14 total actions
 exit=0 at Sat Dec 19 13:02:32 UTC 2026
 compiler used: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0  bazel-out/k8-fastbuild/bin/external/rattle+/rattle
 binary: 3bc78dd2fd77092e976393ff53338039b996ce3211f5e3591674456eddca4d0b  bazel-bin/cli/rattlecrawl_extract
+
+# Run 3: with the #[total] entities module, final compiler (f33002fb...), 13:04 UTC. The crate's typing and theorem were first checked by bazel run //markdown:markdown.dev, whose cached results this build reused.
+start Sat Dec 19 13:04:31 UTC 2026
+INFO: Analyzed target //cli:rattlecrawl_extract (0 packages loaded, 4 targets configured).
+[9 / 16] [Prepa] Checking the theorem of //cli:rattlecrawl_extract.tests
+[12 / 16] [Prepa] Checking the typing of //markdown:markdown
+[13 / 16] [Prepa] Checking the verdict of //cli:rattlecrawl_extract
+[14 / 16] [Prepa] RattlePublish cli/rattlecrawl_extract
+INFO: Found 1 target...
+Target //cli:rattlecrawl_extract up-to-date:
+  bazel-bin/cli/rattlecrawl_extract
+INFO: Elapsed time: 12.727s, Critical Path: 12.29s
+INFO: Build completed successfully, 12 total actions
+exit=0 at Sat Dec 19 13:04:44 UTC 2026
+compiler used: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0  bazel-out/k8-fastbuild/bin/external/rattle+/rattle
+binary: 0e9f8f5dec20d74af0dd6dd3c9ab0196af005e36ad191bec61873376ff2fc945  bazel-bin/cli/rattlecrawl_extract
+action: Checking the theorem of //cli:rattlecrawl_extract
+action: Checking the theorem of //cli:rattlecrawl_extract.tests
+action: Checking the theorem of //markdown:markdown
+action: Checking the typing of //markdown:markdown
+action: Checking the verdict of //cli:rattlecrawl_extract

@@ -1,11 +1,12 @@
 # Rattlecrawl: viability report
 
-Status: **morning report**. Last update: 2026-12-19 13:10 UTC. Everything below was measured in this container unless it says otherwise.
+Status: **morning report**. Last update: 2026-12-19 13:20 UTC. Everything below was measured in this container unless it says otherwise.
 
 ## Bottom line
 
 - **The product works.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
 - **The Rattle extractor is proved, and it works.**
+  - Entity decoding is also proved **total**: it cannot crash, overflow or hang on any input. That is the first piece of the stronger claim described below.
   - `bazel build //cli:rattlecrawl_extract` passed every proof step: the extractor's contracts, typing and theorem, and the whole-program verdict. The same build proved Rattle's logic and the standard library crates it uses. It took no precomputed results.
   - **What that proves:** the binary has no undefined behaviour on any input. It cannot read or write out of bounds, use freed memory or otherwise violate memory safety. No axioms are involved, because there is no foreign code.
   - **What it does not prove:**
@@ -17,7 +18,7 @@ Status: **morning report**. Last update: 2026-12-19 13:10 UTC. Everything below 
 - **The selling point is real but narrow.**
   - "Memory-safe" alone barely separates us from Webclaw, which is written in Rust.
   - There is a difference in kind: Rust's safety rests on the compiler and on the `unsafe` code inside Rust's standard library and any libraries it uses. Rattle's proof covers the whole program, the standard library included, and a proved backend carries it down to the x86 code. Most buyers will not weigh that difference.
-  - The claim that would clearly stand out is "proved never to crash or hang on any input" (`#[total]`). That is a larger proof effort, not started.
+  - The claim that would clearly stand out is "proved never to crash or hang on any input" (`#[total]`). **The first piece is done:** character-reference decoding (`extract/markdown/src/entities.rt`, about 200 lines) is now plain Rattle and proved total. It cannot panic, overflow, index out of bounds or loop forever, on any input. The rest of the converter (about 1,770 lines) is still in the Rust dialect, so the claim does not cover it yet.
   - Buyers of scraping APIs choose on anti-bot handling, proxies, JavaScript rendering, price and reliability. Rattlecrawl has nothing special on any of those.
 - **Domain:** see [Domain recommendation](#domain-recommendation) at the end.
 
@@ -40,7 +41,7 @@ Status: **morning report**. Last update: 2026-12-19 13:10 UTC. Everything below 
 | REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, map, crawl and auth tested |
 | MCP over Streamable HTTP (`/mcp`, or `/mcp/<key>` for ChatGPT) | yes | yes | yes: tools listed and called with the official MCP client |
 | MCP over stdio (`rattlecrawl mcp`) | yes | yes | yes: tools listed and called |
-| Rattle extractor (`extract/`, about 1,950 lines, Rust dialect) | yes | **proved** (memory safety; see above) | yes: byte-identical to TypeScript on 4,056 inputs, no crashes; the product's 22 tests pass with it as the engine |
+| Rattle extractor (`extract/`, about 1,970 lines; Rust dialect, with entity decoding in plain Rattle) | yes | **proved**: memory safety for the whole binary; entity decoding also total | yes: byte-identical to TypeScript on 4,056 inputs, no crashes; the product's 22 tests pass with it as the engine |
 | Differential harness, Rattle vs TypeScript (`crawler/src/bench/diff.ts`) | yes | yes | yes, against the proved binary |
 
 22 automated tests pass (`cd crawler && npm test`), both with the TypeScript engine and with the proved Rattle binary.
@@ -113,7 +114,7 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 | Hosted service, accounts, billing, dashboard | yes | yes | **no** |
 | MCP for Claude | yes | yes | yes, tested over stdio and HTTP |
 | MCP for ChatGPT | yes | yes | yes, via `/mcp/<key>` (see below); not tested with ChatGPT itself |
-| Formally verified extractor | no | no | **yes**: memory safety proved for the whole binary; output correctness tested, not proved |
+| Formally verified extractor | no | no | **yes**: memory safety proved for the whole binary, and entity decoding proved total; output correctness tested, not proved |
 
 ## Connecting to Claude and ChatGPT
 
@@ -141,7 +142,9 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 - **The money is not the issue.** A .com costs about $10–15 a year. The question is whether there is a business to put on it.
 - **What changed overnight:**
   - **One technical risk is retired.** Rattle proved a real 1,950-line parser memory-safe, in 37 minutes once a compiler existed, with no change to the code's behaviour or speed. "A formally verified extractor" is now a true statement about this repository, in that sense.
-  - **The risk that matters for the selling point is untouched.** The `#[total]` proof ("never crashes or hangs") has not been attempted. Rattle's guide warns that large functions can exceed the prover's step limit and that some code is not supported yet, so it may need the parser restructured.
+  - **The risk that matters for the selling point is reduced, not retired.**
+    - Making the entity decoder total took about 15 minutes. It needed four loop invariants and four termination measures, and no hand-written lemmas. Breaking the code on purpose (an uncapped value, an off-by-one bound) made the prover refuse it, as it should.
+    - The hard part is still ahead. The main converter is one large state machine over a tag stack, and Rattle's guide warns that large functions can exceed the prover's step limit and that some code can't be proved yet. Expect to split it into smaller functions; budget weeks, not days (low confidence).
 - **Against:**
   - The market risk is unchanged. The product is a capable self-hosted Firecrawl alternative, but Firecrawl and Webclaw win on what scraping buyers choose by: anti-bot handling, proxies, hosting and reliability.
   - The proved property, memory safety, is one that Rust users already believe they have.
@@ -150,6 +153,6 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
   - The angle that would matter to buyers is a parser for untrusted HTML that is *proved never to crash or hang* (`#[total]`). It suits AI-agent builders and security-conscious teams who feed scraped pages to models, and no competitor can match it. It is weeks of proof work.
 - **Name risk** (low confidence): "Rattle" is Anthropic's product name. A product named after it could be read as affiliated, or draw a trademark complaint. Check before you spend on branding.
 - **If you go ahead, in order:**
-  1. Prove `#[total]` on the tokenizer, the smallest piece that carries the stronger claim.
+  1. Extend `#[total]` from the entity decoder to the tokenizer (tags, attributes, comments), then to the converter's main loop.
   2. Run the scraper against real sites from a normal machine, and test the ChatGPT connector.
   3. Buy the domain and decide on hosting.

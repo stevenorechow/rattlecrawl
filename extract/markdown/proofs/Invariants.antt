@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.markdown.crate.given use
+    entities-bytes_equal-given, entities-decode_entity-given, entities-push_decoded-given
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≤ℤ◌, ◌≥◌, ◌⊎◌
+
+-- The two slices have one length, and i stays within it.
+abbrev pub entities-bytes_equal {𝓁} : entities-bytes_equal-given {𝓁, _}
+entities-bytes_equal = record {
+  loop-i = λ now. now.i ≤ length now.a.now × length now.a.now ≡ length now.b.now;
+  loop-i-measure = λ now. length now.a - now.i;
+}
+
+-- Each scan stays inside input[..end], and the code point stays at or below its cap.
+abbrev pub entities-decode_entity {𝓁} : entities-decode_entity-given {𝓁, _}
+entities-decode_entity = record {
+  loop-j = λ now. now.digits_start ≤ now.j × now.j ≤ now.end × now.end ≤ length now.input.now × now.cp ≤ 1114112;
+  loop-j-measure = λ now. now.end - now.j;
+  loop-j-2 = λ now. now.name_start ≤ now.j × now.j ≤ now.end × now.end ≤ length now.input.now;
+  loop-j-2-measure = λ now. now.end - now.j;
+}
+
+-- The end is clamped to the input, so every index below it is in bounds.
+abbrev pub entities-push_decoded {𝓁} : entities-push_decoded-given {𝓁, _}
+entities-push_decoded = record {
+  loop-i = λ now. now.end ≤ length now.input.now;
+  loop-i-measure = λ now. now.end - now.i;
+}
