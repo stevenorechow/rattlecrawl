@@ -1,30 +1,31 @@
 {
-  "binary_sha256": "88193ada74f0853c79585c5aef502591468774bc4645857cf2a6033c1b935765",
-  "verified_at": "2026-12-19T13:36:27Z",
-  "build": "cd extract && bazel clean && bazel build //cli:rattlecrawl_extract (65 actions, about 12 minutes on 3 jobs; the binary is the verdict step's output). Log: extract/proof.log",
+  "binary_sha256": "d706a200e7036fee8e79384ce759364ac8c4c050fbffa7c28767634b32203f17",
+  "verified_at": "2026-12-19T13:56:34Z",
+  "build": "cd extract && bazel clean && bazel build //cli:rattlecrawl_extract (65 actions, about 10 minutes on 3 jobs; the binary is the verdict step's output). Log: extract/proof.log",
   "compiler": {
     "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
     "note": "rattle/build/rattle, the final compiler from ./bootstrap.sh (stages 4 and 5 equal). The rattle executable is trusted, not verified."
   },
   "sources_sha256": {
-    "extract/markdown/src/lib.rt": "8636e3fd89bceefcedc600704f394cc3278dd2dc9339be5437411ccc4d51dade",
+    "extract/markdown/src/lib.rt": "0532d99d06177a70680c2e0ee274f19bd2a443fa9e25a0699137dc66f57f8f2a",
     "extract/markdown/src/entities.rt": "5d9557769896265b936159c2070d26b4a10fb23d30de2786279de35092703f6d",
-    "extract/markdown/src/text.rt": "5730c66ec1bff535dd5a497b4c6ea2157788cbac77823a281423f9c8c34c2050",
+    "extract/markdown/src/text.rt": "76b4a94e39a144f02c389200c3c85c964daa0efc4b80f2601aa0cdf2de61e358",
     "extract/markdown/src/url.rt": "1d6264933f107b74e446aae24d0f343d2a6f4b9eb004ad2503fe682ecc01c33f",
     "extract/markdown/src/scan.rt": "a1459ea154b0caacc2c4d84dce40db05b40e80e6209af648c15a1b4871bcd4a2",
+    "extract/markdown/src/state.rt": "0be0081ddf425c5a75907ed136f654bfa96086fc459159bc7cbd83d02126aa01",
     "extract/markdown/proofs/Lib.antt": "2424b0c1ff7beb7598c10cd1ad5c12ba502e3e56764f34bdae0fcb9377bf81a4",
-    "extract/markdown/proofs/Invariants.antt": "df6dc782ad9bc91d4c132e1b98f824f4977714b89ec01003c4121ec045d8c998",
-    "extract/markdown/BUILD.bazel": "c372b0f9cfd3416aa9c854165284c2a1b7708ce0e9a2742fc61ac87cf82451cf",
+    "extract/markdown/proofs/Invariants.antt": "d77efa1a1d30a2b9bbccbd7f44ac45cda888af00325e50bfebf411c9bae5fb0f",
+    "extract/markdown/BUILD.bazel": "a0200deecec4944fbb00fd8cbc600ff3640120665ba549036bd741ec71808ec3",
     "extract/cli/src/main.rt": "c002f260ed9db21eb18d42cccbc55ec98d44d97331f70aa37e1e53f3b6f4ea66"
   },
   "proved": [
     "No undefined behaviour on any input: no out-of-bounds access, use after free or other memory-safety violation (whole-program verdict).",
-    "The helpers are total: the 26 #[total] functions in extract/markdown/src/entities.rt, text.rt, url.rt and scan.rt (character references, byte classes and case-insensitive matching, tag names, boilerplate class names, decimal numbers, link resolution and escaping, attribute and end-tag scanning) never panic, overflow or index out of bounds, and always return, on any arguments. None has a requires. They are 835 of the extractor's 2,055 source lines.",
+    "41 functions are total: the #[total] functions in extract/markdown/src/entities.rt, text.rt, url.rt, scan.rt and state.rt (character references, byte and tag classes, case-insensitive matching, decimal numbers, link resolution and escaping, attribute and end-tag scanning, the first pass's table counts and the text-output path) never panic, overflow or index out of bounds, and always return, on any arguments. None has a requires. They are 1,135 of the extractor's 2,088 source lines. Running out of memory or stack is not covered: any Rattle run may abort then. In state.rt, counters below usize::MAX and table indexes within the table list are guarded at run time, not proved.",
     "Rattle's logic and the standard library crates it uses (core, os, heap, alloc, std) were proved in the same build, which started from bazel clean with no disk or remote cache; no precomputed proof results were taken."
   ],
   "not_proved": [
-    "That the output is correct Markdown. A differential test checks that instead: byte-identical to the TypeScript extractor on 4,112 runs (4,056 distinct inputs: 10 real pages and 18 hostile cases in both modes, and 4,000 random documents of 20-420 fragments each), and on 364 link-resolution cases.",
-    "That the state machine never aborts. extract/markdown/src/lib.rt (the tokenizer's main loop, the tag stack and the Markdown writer; 1,220 lines) is in Rattle's Rust dialect, where an overflow, a bad index or a failed unwrap aborts the process; the host then falls back to TypeScript.",
+    "That the output is correct Markdown. A differential test checks that instead: byte-identical to the TypeScript extractor on 4,112 runs (4,056 distinct inputs: 10 real pages and 18 hostile cases in both modes, and 4,000 random documents of 20-420 fragments each), 364 link-resolution cases and 120 list and boilerplate-class cases.",
+    "That the rest of the converter never aborts. extract/markdown/src/lib.rt (the tokenizer's main loop, the tag stack and the writer for elements; 953 lines) is in Rattle's Rust dialect, where an overflow, a bad index or a failed unwrap aborts the process; the host then falls back to TypeScript.",
     "That the whole converter terminates, or any bound on time or memory. Running out of stack or heap may abort."
   ],
   "axioms": "none: no foreign code, so no NAME.verdict.axioms file",
