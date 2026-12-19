@@ -6,6 +6,14 @@ import { decodeEntities } from "./meta.js";
 
 const MAX_SELECTOR_LENGTH = 500;
 
+function decodeUri(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 function dom(html: string): HTMLElement {
   return parse(html, { comment: false, blockTextElements: { script: false, style: false, noscript: false, pre: true } });
 }
@@ -16,7 +24,7 @@ function visibleText(root: HTMLElement): string {
 
 export function extractEmails(html: string): string[] {
   const out = new Set<string>();
-  for (const m of html.matchAll(/href\s*=\s*["']mailto:([^"'?]+)/gi)) out.add(decodeURIComponent(decodeEntities(m[1])).trim().toLowerCase());
+  for (const m of html.matchAll(/href\s*=\s*["']mailto:([^"'?]+)/gi)) out.add(decodeUri(decodeEntities(m[1])).trim().toLowerCase());
   const text = visibleText(dom(html));
   for (const m of text.matchAll(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}\b/g)) {
     const e = m[0].toLowerCase();
@@ -33,7 +41,7 @@ export function extractPhoneNumbers(html: string): string[] {
     const key = digits.replace(/^1(?=\d{10}$)/, "");
     if (!out.has(key)) out.set(key, raw.trim());
   };
-  for (const m of html.matchAll(/href\s*=\s*["']tel:([^"']+)/gi)) add(decodeURIComponent(decodeEntities(m[1])));
+  for (const m of html.matchAll(/href\s*=\s*["']tel:([^"']+)/gi)) add(decodeUri(decodeEntities(m[1])));
   const text = visibleText(dom(html));
   // Formatted numbers only: an international prefix, or a grouped national form.
   const re = /(?<![\w+])(\+\d{1,3}[\s.-]?(?:\(\d{1,4}\)[\s.-]?)?\d{1,4}(?:[\s.-]\d{2,4}){1,4}|\(\d{3}\)\s?\d{3}[\s.-]\d{4}|\b\d{3}[.-]\d{3}[.-]\d{4})(?![\w])/g;

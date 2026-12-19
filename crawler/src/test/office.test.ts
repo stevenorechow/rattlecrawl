@@ -11,7 +11,7 @@ import { after, before, test } from "node:test";
 
 process.env.RATTLECRAWL_ALLOW_PRIVATE = "1";
 
-const { officeKind, officeToMarkdown } = await import("../office.js");
+const { officeKind, officeToMarkdown, parseXml } = await import("../office.js");
 const { scrape } = await import("../scrape.js");
 
 const dir = new URL("../../testdata/office/", import.meta.url);
@@ -83,6 +83,14 @@ function zipOf(name: string, content: Uint8Array, claimedSize = content.length):
   end.writeUInt32LE(cdOffset, 16);
   return new Uint8Array(Buffer.concat([lh, n, data, cd, n, end]));
 }
+
+test("hostile XML parses in linear time", () => {
+  for (const s of ["<a ".repeat(200_000), '<a b="'.repeat(200_000), "<!--".repeat(200_000)]) {
+    const t = performance.now();
+    parseXml(s);
+    assert.ok(performance.now() - t < 1000, "parse took too long");
+  }
+});
 
 test("damaged and oversized archives are refused, not crashed on", () => {
   assert.throws(() => officeToMarkdown(docx.subarray(0, 1000), "docx"), /ZIP/);

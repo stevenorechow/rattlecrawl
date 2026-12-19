@@ -56,17 +56,19 @@ export function openZip(data: Uint8Array): Zip {
     const start = e.offset + 30 + u16(e.offset + 26) + u16(e.offset + 28);
     const raw = data.subarray(start, start + e.csize);
     if (e.size > MAX_ENTRY_BYTES) throw new OfficeError(`entry ${name} is too large`);
-    total += e.size;
-    if (total > MAX_TOTAL_BYTES) throw new OfficeError("archive expands to too much data");
-    if (e.method === 0) return raw;
-    if (e.method === 8) {
+    let out: Uint8Array;
+    if (e.method === 0) out = raw;
+    else if (e.method === 8) {
       try {
-        return inflateRawSync(raw, { maxOutputLength: MAX_ENTRY_BYTES });
+        out = inflateRawSync(raw, { maxOutputLength: MAX_ENTRY_BYTES });
       } catch {
         throw new OfficeError(`cannot decompress ${name}`);
       }
-    }
-    throw new OfficeError(`unsupported compression method ${e.method}`);
+    } else throw new OfficeError(`unsupported compression method ${e.method}`);
+    // Count what was actually produced; the header's size can lie.
+    total += out.length;
+    if (total > MAX_TOTAL_BYTES) throw new OfficeError("archive expands to too much data");
+    return out;
   };
   return {
     names: [...entries.keys()],
@@ -99,30 +101,74 @@ function decodeXml(s: string): string {
   });
 }
 
+// A single left-to-right pass: every search starts where the last one ended
+// and an unterminated construct ends the parse, so the time is linear in the
+// input even for hostile documents.
 export function parseXml(xml: string): Node {
   const root: Node = { name: "#root", attrs: {}, children: [] };
   const stack: Node[] = [root];
-  const re = /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>|<(\/?)([\w:.-]+)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
-  for (let m: RegExpExecArray | null; (m = re.exec(xml)); ) {
-    const top = stack[stack.length - 1];
-    if (m[1] !== undefined) top.children.push(m[1]);
-    else if (m[6] !== undefined) top.children.push(decodeXml(m[6]));
-    else if (m[3] !== undefined) {
-      if (m[2] === "/") {
-        for (let i = stack.length - 1; i > 0; i--) {
-          if (stack[i].name === m[3]) {
-            stack.length = i;
-            break;
-          }
-        }
-        continue;
-      }
-      const attrs: Record<string, string> = {};
-      for (const a of m[4].matchAll(/([\w:.-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) attrs[a[1]] = decodeXml(a[3] ?? a[4] ?? "");
-      const node: Node = { name: m[3], attrs, children: [] };
-      top.children.push(node);
-      if (m[5] !== "/") stack.push(node);
+  const top = () => stack[stack.length - 1];
+  const n = xml.length;
+  let i = 0;
+  while (i < n) {
+    const lt = xml.indexOf("<", i);
+    if (lt < 0) {
+      top().children.push(decodeXml(xml.slice(i)));
+      break;
     }
+    if (lt > i) top().children.push(decodeXml(xml.slice(i, lt)));
+    if (xml.startsWith("<![CDATA[", lt)) {
+      const e = xml.indexOf("]]>", lt + 9);
+      if (e < 0) break;
+      top().children.push(xml.slice(lt + 9, e));
+      i = e + 3;
+      continue;
+    }
+    if (xml.startsWith("<!--", lt)) {
+      const e = xml.indexOf("-->", lt + 4);
+      if (e < 0) break;
+      i = e + 3;
+      continue;
+    }
+    if (xml[lt + 1] === "?" || xml[lt + 1] === "!") {
+      const e = xml.indexOf(">", lt + 2);
+      if (e < 0) break;
+      i = e + 1;
+      continue;
+    }
+    // A start or end tag: find its closing '>' outside quotes.
+    let j = lt + 1;
+    let quote = "";
+    while (j < n) {
+      const c = xml[j];
+      if (quote) {
+        if (c === quote) quote = "";
+      } else if (c === '"' || c === "'") quote = c;
+      else if (c === ">") break;
+      j++;
+    }
+    if (j >= n) break; // unterminated tag: ignore the rest
+    const inner = xml.slice(lt + 1, j);
+    i = j + 1;
+    if (inner.startsWith("/")) {
+      const name = inner.slice(1).trim();
+      for (let k = stack.length - 1; k > 0; k--) {
+        if (stack[k].name === name) {
+          stack.length = k;
+          break;
+        }
+      }
+      continue;
+    }
+    const selfClosing = inner.endsWith("/");
+    const body = selfClosing ? inner.slice(0, -1) : inner;
+    const m = /^([\w:.-]+)/.exec(body);
+    if (!m) continue;
+    const attrs: Record<string, string> = {};
+    for (const a of body.slice(m[1].length).matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = decodeXml(a[2] ?? a[3] ?? "");
+    const node: Node = { name: m[1], attrs, children: [] };
+    top().children.push(node);
+    if (!selfClosing) stack.push(node);
   }
   return root;
 }
