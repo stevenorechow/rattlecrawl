@@ -3,8 +3,8 @@
 // If RATTLECRAWL_API_KEY is set, every route except /health needs
 // `Authorization: Bearer <key>`.
 
+import { authRequired, charge, chargeCurrent, creditUsage, identify, meter, rateLimit, remainingCredits, type KeyRecord } from "./accounts.js";
 import { checkProfileName, deleteProfile, listProfiles } from "./profiles.js";
-import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { extractBrand } from "./brand.js";
@@ -60,15 +60,28 @@ function statusFor(e: unknown): number {
   return 500;
 }
 
-function keyMatches(got: string): boolean {
-  const key = process.env.RATTLECRAWL_API_KEY;
-  if (!key) return true;
-  const a = Buffer.from(got), b = Buffer.from(key);
-  return a.length === b.length && timingSafeEqual(a, b);
+// The caller's key record; null when the server has no keys (open), and
+// undefined when keys are configured but this one is missing or wrong.
+function caller(presented: string): KeyRecord | null | undefined {
+  if (!authRequired()) return null;
+  return identify(presented) ?? undefined;
 }
 
-function authorized(req: IncomingMessage): boolean {
-  return keyMatches(/^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? "")?.[1] ?? "");
+// Rate limit and credit checks. Returns false after sending the refusal.
+function admit(res: ServerResponse, k: KeyRecord | null): boolean {
+  if (!k) return true;
+  const wait = rateLimit(k);
+  if (wait > 0) {
+    res.setHeader("retry-after", String(Math.ceil(wait / 1000)));
+    send(res, 429, { success: false, error: `rate limit of ${k.ratePerMinute} requests a minute reached` });
+    return false;
+  }
+  if (remainingCredits(k) === 0) {
+    send(res, 402, { success: false, error: "monthly credits used up" });
+    return false;
+  }
+  charge(k.name, 0, true);
+  return true;
 }
 
 function requireString(body: Record<string, unknown>, field: string): string {
@@ -158,18 +171,18 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   // ChatGPT connectors offer only OAuth or no authentication, so the MCP
   // endpoint also accepts the key as a path segment: /mcp/<key>.
   const keyed = /^\/mcp\/([^/]+)$/.exec(path);
-  if (keyed && process.env.RATTLECRAWL_API_KEY) {
-    if (!keyMatches(decodeURIComponent(keyed[1]))) {
-      send(res, 401, { success: false, error: "missing or wrong API key" });
-      return;
-    }
-    return handleMcp(req, res);
-  }
-  if (!authorized(req)) {
+  const presented = keyed ? decodeURIComponent(keyed[1]) : (/^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? "")?.[1] ?? "");
+  const k = caller(presented);
+  if (k === undefined || (keyed && !authRequired())) {
     send(res, 401, { success: false, error: "missing or wrong API key" });
     return;
   }
-  if (path === "/mcp") return handleMcp(req, res);
+  if (!admit(res, k)) return;
+  return k ? meter.run({ name: k.name }, () => routeApi(req, res, url, path, method, k)) : routeApi(req, res, url, path, method, k);
+}
+
+async function routeApi(req: IncomingMessage, res: ServerResponse, url: URL, path: string, method: string, k: KeyRecord | null): Promise<void> {
+  if (path === "/mcp" || /^\/mcp\/[^/]+$/.test(path)) return handleMcp(req, res);
 
   const m = /^\/v[12](\/.*)$/.exec(path);
   if (!m) throw new HttpError(404, "not found");
@@ -199,6 +212,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!job) throw new HttpError(404, "no such job");
     send(res, 200, jobView(job, skip));
   } else if (method === "POST" && p === "/map") {
+    chargeCurrent(1);
     send(res, 200, { success: true, links: await mapSite(requireString(body, "url"), body) });
   } else if (method === "POST" && p === "/search") {
     const data = await search(requireString(body, "query"), {
@@ -217,7 +231,11 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     send(res, 200, { success: true, data: await research(requireString(body, "question"), { maxSources: body.maxSources as number | undefined }) });
   } else if (method === "POST" && p === "/brand") {
     const r = await fetchUrl(requireString(body, "url"));
+    chargeCurrent(1);
     send(res, 200, { success: true, data: await extractBrand(r.text, r.url) });
+  } else if (method === "GET" && (p === "/team/credit-usage" || p === "/team/usage")) {
+    if (!k) throw new HttpError(404, "usage is counted only when the server has API keys");
+    send(res, 200, { success: true, data: creditUsage(k) });
   } else if (method === "GET" && p === "/profiles") {
     send(res, 200, { success: true, data: listProfiles() });
   } else if (method === "DELETE" && /^\/profiles\/[\w.-]+$/.test(p)) {

@@ -1,0 +1,107 @@
+// API keys from a keys file, rate limits, monthly credits and usage counting,
+// including work done by background jobs and over MCP.
+
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+
+const dir = mkdtempSync(join(tmpdir(), "rattlecrawl-accounts-"));
+process.env.RATTLECRAWL_ALLOW_PRIVATE = "1";
+process.env.RATTLECRAWL_STATE_DIR = dir;
+process.env.RATTLECRAWL_KEYS_FILE = join(dir, "keys.json");
+delete process.env.RATTLECRAWL_API_KEY;
+
+const { addKey, flushUsage } = await import("../accounts.js");
+const { startServer } = await import("../server.js");
+
+let site: Server;
+let api: Server;
+let base = "";
+let apiBase = "";
+const keys: Record<string, string> = {};
+
+before(async () => {
+  keys.capped = addKey("capped", undefined, 3);
+  keys.slow = addKey("slow", 2);
+  keys.free = addKey("free");
+  site = createServer((req, res) => res.writeHead(200, { "content-type": "text/html" }).end(`<main><h1>Page ${req.url}</h1></main>`));
+  await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
+  api = await startServer(0, "127.0.0.1");
+  apiBase = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+});
+
+after(() => {
+  for (const s of [site, api]) {
+    s.closeAllConnections();
+    s.close();
+  }
+});
+
+async function call(key: string | null, method: string, path: string, body?: unknown) {
+  const r = await fetch(apiBase + path, {
+    method,
+    headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: r.status, retryAfter: r.headers.get("retry-after"), body: (await r.json()) as Record<string, any> };
+}
+
+test("the keys file holds hashes, not keys", () => {
+  const file = readFileSync(process.env.RATTLECRAWL_KEYS_FILE!, "utf8");
+  assert.ok(keys.capped.startsWith("rc-"));
+  assert.ok(!file.includes(keys.capped));
+  assert.match(file, /"sha256": "[0-9a-f]{64}"/);
+});
+
+test("missing and wrong keys are refused", async () => {
+  assert.equal((await call(null, "POST", "/v1/scrape", { url: base + "/a" })).status, 401);
+  assert.equal((await call("rc-wrong", "POST", "/v1/scrape", { url: base + "/a" })).status, 401);
+  assert.equal((await fetch(apiBase + "/health")).status, 200);
+});
+
+test("monthly credits: each page costs one, then 402", async () => {
+  let u = await call(keys.capped, "GET", "/v1/team/credit-usage");
+  assert.equal(u.body.data.remaining_credits, 3);
+  for (let i = 0; i < 3; i++) assert.equal((await call(keys.capped, "POST", "/v1/scrape", { url: `${base}/p${i}`, render: "never" })).status, 200);
+  u = await call(keys.capped, "GET", "/v1/team/credit-usage");
+  assert.equal(u.status, 402);
+  assert.equal((await call(keys.capped, "POST", "/v1/scrape", { url: base + "/p9", render: "never" })).status, 402);
+});
+
+test("rate limit per minute, with Retry-After", async () => {
+  assert.equal((await call(keys.slow, "GET", "/v1/team/credit-usage")).status, 200);
+  assert.equal((await call(keys.slow, "GET", "/v1/team/credit-usage")).status, 200);
+  const third = await call(keys.slow, "GET", "/v1/team/credit-usage");
+  assert.equal(third.status, 429);
+  assert.ok(Number(third.retryAfter) > 0 && Number(third.retryAfter) <= 60);
+});
+
+test("pages scraped by a background batch job and over MCP are charged to the caller", async () => {
+  const b = await call(keys.free, "POST", "/v1/batch/scrape", { urls: [base + "/x", base + "/y"], render: "never" });
+  for (let i = 0; i < 50; i++) {
+    const j = await call(keys.free, "GET", `/v1/batch/scrape/${b.body.id}`);
+    if (j.body.status === "completed") break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const mcp = await fetch(`${apiBase}/mcp/${encodeURIComponent(keys.free)}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "fetch", arguments: { id: base + "/z" } } }),
+  });
+  assert.equal(mcp.status, 200);
+  assert.match(await mcp.text(), /Page \/z/);
+  const u = await call(keys.free, "GET", "/v1/team/credit-usage");
+  assert.equal(u.body.data.used_credits, 3);
+  assert.equal(u.body.data.remaining_credits, null);
+  assert.equal((await fetch(`${apiBase}/mcp/rc-wrong`, { method: "POST" })).status, 401);
+  flushUsage();
+  const saved = JSON.parse(readFileSync(join(dir, "usage.json"), "utf8"));
+  const month = new Date().toISOString().slice(0, 7);
+  assert.equal(saved.free[month].credits, 3);
+  assert.equal(saved.capped[month].credits, 3);
+});
