@@ -17,21 +17,27 @@ export function detectBlock(status: number, headers: Record<string, string>, htm
   const server = h("server").toLowerCase();
   const refused = status === 403 || status === 429 || status === 503 || status === 401;
 
+  // Markers that appear only on block pages are trusted at any status. Vendor
+  // scripts and headers that also ride along on ordinary pages (Cloudflare's
+  // challenge-platform script, Imperva's _Incapsula_Resource, the x-datadome
+  // header) count only with a refusal status.
   if (h("cf-mitigated") === "challenge") return { vendor: "cloudflare", reason: "Cloudflare challenge (cf-mitigated header)" };
-  if (/^just a moment\.\.\.$/i.test(title) || /\/cdn-cgi\/challenge-platform\//.test(body) || /\bcf-chl-|_cf_chl_opt/.test(body)) {
-    return { vendor: "cloudflare", reason: "Cloudflare challenge page" };
+  if (/^just a moment\.\.\.$/i.test(title)) return { vendor: "cloudflare", reason: "Cloudflare challenge page" };
+  if (/attention required!? \| cloudflare/i.test(title)) return { vendor: "cloudflare", reason: `Cloudflare block (HTTP ${status})` };
+  if (/Incapsula incident ID/i.test(body)) return { vendor: "imperva", reason: "Imperva (Incapsula) block" };
+  if (h("x-amzn-waf-action")) return { vendor: "aws-waf", reason: "AWS WAF challenge" };
+  if (!refused) return null;
+  if (/\/cdn-cgi\/challenge-platform\/|\bcf-chl-|_cf_chl_opt/.test(body) || (server.includes("cloudflare") && /cf-error-details|ray id/i.test(body))) {
+    return { vendor: "cloudflare", reason: `Cloudflare challenge or block (HTTP ${status})` };
   }
-  if (/attention required!? \| cloudflare/i.test(title) || (server.includes("cloudflare") && refused && /cf-error-details|ray id/i.test(body))) {
-    return { vendor: "cloudflare", reason: `Cloudflare block (HTTP ${status})` };
-  }
-  if (h("x-datadome") || /captcha-delivery\.com|geo\.captcha-delivery/.test(body)) return { vendor: "datadome", reason: "DataDome check" };
-  if (/px-captcha|_pxCaptcha|perimeterx\.net|human-challenge/i.test(body) && refused) return { vendor: "perimeterx", reason: "PerimeterX (HUMAN) check" };
-  if (/_Incapsula_Resource|Incapsula incident ID/i.test(body)) return { vendor: "imperva", reason: "Imperva (Incapsula) block" };
-  if (h("x-amzn-waf-action") || (/awswaf|aws-waf-token/i.test(body) && refused)) return { vendor: "aws-waf", reason: "AWS WAF challenge" };
-  if ((server.includes("akamaighost") || /errors\.edgesuite\.net/.test(body)) && refused && /access denied/i.test(body)) {
+  if (h("x-datadome") || /captcha-delivery\.com/.test(body)) return { vendor: "datadome", reason: "DataDome check" };
+  if (/px-captcha|_pxCaptcha|perimeterx\.net|human-challenge/i.test(body)) return { vendor: "perimeterx", reason: "PerimeterX (HUMAN) check" };
+  if (/_Incapsula_Resource/.test(body)) return { vendor: "imperva", reason: "Imperva (Incapsula) block" };
+  if (/awswaf|aws-waf-token/i.test(body)) return { vendor: "aws-waf", reason: "AWS WAF challenge" };
+  if ((server.includes("akamaighost") || /errors\.edgesuite\.net/.test(body)) && /access denied/i.test(body)) {
     return { vendor: "akamai", reason: "Akamai access denied" };
   }
-  if (refused && body.length < 20_000 && /captcha|are you a (human|robot)|unusual traffic|verify you are human|bot detection/i.test(body)) {
+  if (body.length < 20_000 && /captcha|are you a (human|robot)|unusual traffic|verify you are human|bot detection/i.test(body)) {
     return { vendor: "generic", reason: `bot check (HTTP ${status})` };
   }
   return null;

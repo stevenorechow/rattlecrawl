@@ -7,6 +7,7 @@
 
 import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
+import { meter } from "./accounts.js";
 import { FetchError } from "./fetch.js";
 import { join } from "node:path";
 
@@ -20,8 +21,10 @@ export interface StorageState {
   origins: { origin: string; localStorage: { name: string; value: string }[] }[];
 }
 
+// Each API key has its own profiles; an open server (no keys) shares one set.
 export function profilesDir(): string {
-  return process.env.RATTLECRAWL_STATE_DIR ? join(process.env.RATTLECRAWL_STATE_DIR, "profiles") : join(homedir(), ".rattlecrawl", "profiles");
+  const root = process.env.RATTLECRAWL_STATE_DIR ? join(process.env.RATTLECRAWL_STATE_DIR, "profiles") : join(homedir(), ".rattlecrawl", "profiles");
+  return join(root, meter.getStore()?.name ?? "_open");
 }
 
 export function checkProfileName(name: unknown): string {

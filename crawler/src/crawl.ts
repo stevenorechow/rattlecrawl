@@ -5,6 +5,7 @@ import { normalizeUrl } from "./fetch.js";
 import { extractLinks } from "./meta.js";
 import { sameSite, sitemapUrls } from "./map.js";
 import { allowedByRobots, robotsFor } from "./robots.js";
+import { CreditsExhausted } from "./accounts.js";
 import { normalizeOptions, scrape, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
 
 export interface CrawlOptions {
@@ -116,6 +117,7 @@ export async function crawl(input: string, opts: CrawlOptions = {}): Promise<Scr
           for (const l of links) enqueue(l, next.depth + 1);
         }
       } catch (e) {
+        if (e instanceof CreditsExhausted) throw e; // ends the crawl; pages so far are kept
         opts.onError?.(next.url, (e as Error).message);
       } finally {
         active--;

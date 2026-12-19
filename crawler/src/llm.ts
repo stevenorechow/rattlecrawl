@@ -5,7 +5,7 @@
 // data.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { chargeCurrent, LLM_CREDITS } from "./accounts.js";
+import { LLM_CREDITS, reserveCredits } from "./accounts.js";
 
 export const MODEL = process.env.RATTLECRAWL_MODEL ?? "claude-opus-5-5";
 type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -58,6 +58,16 @@ export function closeSchema(schema: unknown): unknown {
 }
 
 async function call(prompt: string, maxTokens: number, schema?: Record<string, unknown>) {
+  const refund = reserveCredits(LLM_CREDITS);
+  try {
+    return await callModel(prompt, maxTokens, schema);
+  } catch (e) {
+    refund();
+    throw e;
+  }
+}
+
+async function callModel(prompt: string, maxTokens: number, schema?: Record<string, unknown>) {
   const stream = anthropic().beta.messages.stream({
     model: MODEL,
     max_tokens: maxTokens,
@@ -71,7 +81,6 @@ async function call(prompt: string, maxTokens: number, schema?: Record<string, u
     messages: [{ role: "user", content: prompt }],
   });
   const msg = await stream.finalMessage();
-  chargeCurrent(LLM_CREDITS);
   if (msg.stop_reason === "refusal") throw new LlmError("the model declined this request", "REFUSAL");
   const text = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
   return { text, model: msg.model, stopReason: msg.stop_reason, usage: msg.usage };

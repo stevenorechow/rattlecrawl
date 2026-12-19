@@ -102,14 +102,13 @@ export function buildMcpServer(): McpServer {
         waitFor: z.number().int().min(0).max(30000).optional().describe("Extra milliseconds to wait after load (forces browser rendering)"),
         render: z.enum(["auto", "always", "never"]).optional().describe("Browser rendering policy (default auto)"),
         mobile: z.boolean().optional(),
-        actions: z.array(actionSchema).max(50).optional().describe("Browser actions to run before capturing the page"),
         includeTags: z.array(z.string()).optional().describe("CSS selectors to keep; everything else is dropped"),
         excludeTags: z.array(z.string()).optional().describe("CSS selectors to drop"),
         parseRules: z.record(z.string(), z.any()).optional().describe('For the "parse" format: field -> "css selector", "selector@attr", or { selector, type: "item"|"list", output }'),
         networkUrls: z.array(z.string()).max(10).optional().describe('For the "network" format: URL globs of browser responses to capture'),
         maxAge: z.number().int().min(0).optional().describe("Accept a cached result up to this many milliseconds old"),
         languages: z.array(z.string()).optional().describe("Preferred languages, such as ['de-DE']"),
-        profile: z.string().optional().describe("Name of a saved browser profile (cookies) to use; see rattlecrawl_profiles"),
+        profile: z.string().optional().describe("Name of a saved browser profile (signed-in cookies) to use; see rattlecrawl_profiles"),
       },
       annotations: readOnly,
     },
@@ -123,7 +122,6 @@ export function buildMcpServer(): McpServer {
               waitFor: a.waitFor,
               render: a.waitFor ? "always" : a.render,
               mobile: a.mobile,
-              actions: a.actions as ScrapeOptions["actions"],
               includeTags: a.includeTags,
               excludeTags: a.excludeTags,
               parseOptions: a.parseRules ? { rules: a.parseRules } : undefined,
@@ -131,6 +129,42 @@ export function buildMcpServer(): McpServer {
               maxAge: a.maxAge,
               location: a.languages ? { languages: a.languages } : undefined,
               profile: a.profile ? { name: a.profile } : undefined,
+            }),
+          ),
+        );
+      } catch (e) {
+        return failure(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "rattlecrawl_interact",
+    {
+      title: "Act on a page, then scrape it",
+      description:
+        "Open a URL in a browser, run actions (click, type, press keys, scroll, wait, run JavaScript, take screenshots, capture HTML or a PDF), " +
+        "then return the page. Actions can change things on the site, such as submitting a form. With saveProfile, the cookies and local " +
+        "storage at the end are saved under that name (for example after signing in), for later scrapes with `profile`.",
+      inputSchema: {
+        url: z.string(),
+        actions: z.array(actionSchema).min(1).max(50),
+        formats: z.array(formatEnum).optional(),
+        profile: z.string().optional().describe("Saved profile to start from, unchanged"),
+        saveProfile: z.string().optional().describe("Start from this profile if it exists, and save the cookies and storage under it afterwards"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    async (a) => {
+      try {
+        if (a.profile && a.saveProfile && a.profile !== a.saveProfile) throw new Error("give profile or saveProfile, not two different names");
+        const name = a.saveProfile ?? a.profile;
+        return text(
+          compact(
+            await scrape(a.url, {
+              formats: a.formats as Format[] | undefined,
+              actions: a.actions as ScrapeOptions["actions"],
+              profile: name ? { name, saveChanges: !!a.saveProfile } : undefined,
             }),
           ),
         );

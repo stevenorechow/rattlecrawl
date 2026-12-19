@@ -5,7 +5,7 @@
 
 import { handleOAuth, keyForToken, wwwAuthenticate } from "./oauth.js";
 import { generateLlmsTxt } from "./llmstxt.js";
-import { authRequired, charge, chargeCurrent, creditUsage, identify, meter, rateLimit, remainingCredits, type KeyRecord } from "./accounts.js";
+import { authRequired, charge, CreditsExhausted, chargeCurrent, creditUsage, identify, meter, rateLimit, remainingCredits, type KeyRecord } from "./accounts.js";
 import { checkProfileName, deleteProfile, listProfiles } from "./profiles.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -56,6 +56,7 @@ function statusFor(e: unknown): number {
   if (e instanceof FetchError) {
     return { BAD_URL: 400, BAD_REQUEST: 400, PRIVATE_ADDRESS: 403, TIMEOUT: 504, UNSUPPORTED_CONTENT: 415 }[e.code] ?? 502;
   }
+  if (e instanceof CreditsExhausted) return 402;
   if (e instanceof LlmError) return e.code === "REFUSAL" ? 422 : 502;
   const status = (e as { status?: number }).status;
   if (status === 401 || status === 403) return 502; // the server's own LLM credentials are wrong
@@ -70,7 +71,7 @@ function caller(presented: string): KeyRecord | null | undefined {
 }
 
 // Rate limit and credit checks. Returns false after sending the refusal.
-function admit(res: ServerResponse, k: KeyRecord | null): boolean {
+function admit(res: ServerResponse, k: KeyRecord | null, consumes: boolean): boolean {
   if (!k) return true;
   const wait = rateLimit(k);
   if (wait > 0) {
@@ -78,7 +79,9 @@ function admit(res: ServerResponse, k: KeyRecord | null): boolean {
     send(res, 429, { success: false, error: `rate limit of ${k.ratePerMinute} requests a minute reached` });
     return false;
   }
-  if (remainingCredits(k) === 0) {
+  // Reading job status, cancelling and checking usage stay possible at zero
+  // credits; work that consumes credits is also checked page by page.
+  if (consumes && remainingCredits(k) === 0) {
     send(res, 402, { success: false, error: "monthly credits used up" });
     return false;
   }
@@ -138,6 +141,11 @@ function startBatch(urls: string[], opts: ScrapeOptions, concurrency = 8): Job<S
       try {
         job.data.push(await scrape(u, opts));
       } catch (e) {
+        if (e instanceof CreditsExhausted) {
+          job.errors.push({ error: "monthly credits used up; the remaining URLs were not scraped" });
+          next = urls.length;
+          break;
+        }
         job.errors.push({ url: u, error: (e as Error).message });
       }
       job.completed++;
@@ -194,7 +202,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     send(res, 401, { success: false, error: "missing or wrong API key" });
     return;
   }
-  if (!admit(res, k)) return;
+  if (!admit(res, k, method === "POST" && path.startsWith("/v"))) return;
   return k ? meter.run({ name: k.name }, () => routeApi(req, res, url, path, method, k)) : routeApi(req, res, url, path, method, k);
 }
 
@@ -213,7 +221,8 @@ async function routeApi(req: IncomingMessage, res: ServerResponse, url: URL, pat
     const urls = body.urls;
     if (!Array.isArray(urls) || !urls.length || urls.some((u) => typeof u !== "string")) throw new HttpError(400, '"urls" must be a non-empty array of strings');
     if (urls.length > 1000) throw new HttpError(400, "at most 1000 URLs per batch");
-    const job = startBatch(urls as string[], scrapeOptionsFrom(body));
+    const { maxConcurrency, ...opts } = scrapeOptionsFrom(body) as ScrapeOptions & { maxConcurrency?: number };
+    const job = startBatch(urls as string[], opts, Math.max(1, Math.min(Number(maxConcurrency) || 8, 32)));
     send(res, 200, { success: true, id: job.id, url: `/v1/batch/scrape/${job.id}` });
   } else if (method === "POST" && p === "/crawl") {
     const job = startCrawl(requireString(body, "url"), body as CrawlOptions);

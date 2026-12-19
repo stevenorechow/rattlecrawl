@@ -21,10 +21,16 @@ test("detectBlock recognises common bot checks and leaves ordinary pages alone",
   assert.equal(detectBlock(200, { "cf-mitigated": "challenge" }, "<html></html>")?.vendor, "cloudflare");
   assert.equal(detectBlock(403, {}, '<script src="https://geo.captcha-delivery.com/captcha/"></script>')?.vendor, "datadome");
   assert.equal(detectBlock(403, {}, '<div id="px-captcha"></div>')?.vendor, "perimeterx");
-  assert.equal(detectBlock(200, {}, "<iframe src='/_Incapsula_Resource?x'></iframe>")?.vendor, "imperva");
+  assert.equal(detectBlock(200, {}, "<p>Request unsuccessful. Incapsula incident ID: 123</p>")?.vendor, "imperva");
   assert.equal(detectBlock(403, { server: "AkamaiGHost" }, "<h1>Access Denied</h1>")?.vendor, "akamai");
   assert.equal(detectBlock(429, {}, "<p>We detected unusual traffic. Please verify you are human.</p>")?.vendor, "generic");
   assert.equal(detectBlock(200, {}, "<p>Our blog post about CAPTCHA design and unusual traffic.</p>"), null);
+  // Vendor scripts and headers on ordinary pages are not blocks.
+  const jsd = '<html><head><title>News</title></head><body><p>Story</p><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></body></html>';
+  assert.equal(detectBlock(200, { server: "cloudflare" }, jsd), null);
+  assert.equal(detectBlock(200, { "x-datadome": "protected" }, "<p>Shop</p>"), null);
+  assert.equal(detectBlock(200, {}, '<script src="/_Incapsula_Resource?SWJIYLWA=x"></script><p>Bank</p>'), null);
+  assert.equal(detectBlock(403, { server: "cloudflare" }, jsd)?.vendor, "cloudflare");
   assert.equal(detectBlock(404, {}, "<h1>Not found</h1>"), null);
 });
 

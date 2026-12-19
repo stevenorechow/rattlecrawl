@@ -28,6 +28,7 @@ before(async () => {
   keys.capped = addKey("capped", undefined, 3);
   keys.slow = addKey("slow", 2);
   keys.free = addKey("free");
+  keys.two = addKey("two", undefined, 2);
   site = createServer((req, res) => res.writeHead(200, { "content-type": "text/html" }).end(`<main><h1>Page ${req.url}</h1></main>`));
   await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
@@ -68,8 +69,10 @@ test("monthly credits: each page costs one, then 402", async () => {
   let u = await call(keys.capped, "GET", "/v1/team/credit-usage");
   assert.equal(u.body.data.remaining_credits, 3);
   for (let i = 0; i < 3; i++) assert.equal((await call(keys.capped, "POST", "/v1/scrape", { url: `${base}/p${i}`, render: "never" })).status, 200);
+  // Usage and job status stay readable at zero credits; new work is refused.
   u = await call(keys.capped, "GET", "/v1/team/credit-usage");
-  assert.equal(u.status, 402);
+  assert.equal(u.status, 200);
+  assert.equal(u.body.data.remaining_credits, 0);
   assert.equal((await call(keys.capped, "POST", "/v1/scrape", { url: base + "/p9", render: "never" })).status, 402);
 });
 
@@ -104,4 +107,21 @@ test("pages scraped by a background batch job and over MCP are charged to the ca
   const month = new Date().toISOString().slice(0, 7);
   assert.equal(saved.free[month].credits, 3);
   assert.equal(saved.capped[month].credits, 3);
+});
+
+test("a batch stops when the credits run out, and its results stay readable", async () => {
+  const b = await call(keys.two, "POST", "/v1/batch/scrape", { urls: [1, 2, 3, 4, 5].map((n) => `${base}/b${n}`), render: "never" });
+  assert.equal(b.status, 200);
+  let j: Awaited<ReturnType<typeof call>> = b;
+  for (let i = 0; i < 50; i++) {
+    j = await call(keys.two, "GET", `/v1/batch/scrape/${b.body.id}`);
+    if (j.body.status === "completed") break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(j.status, 200);
+  assert.equal(j.body.status, "completed");
+  assert.equal(j.body.data.length, 2);
+  assert.match(j.body.errors[0].error, /credits used up/);
+  const u = await call(keys.two, "GET", "/v1/team/credit-usage");
+  assert.equal(u.body.data.used_credits, 2);
 });

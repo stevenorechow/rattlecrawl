@@ -187,6 +187,30 @@ export function creditUsage(k: KeyRecord) {
 // request starts inherit it.
 export const meter = new AsyncLocalStorage<{ name: string }>();
 
+export class CreditsExhausted extends Error {
+  readonly code = "NO_CREDITS";
+}
+
+/**
+ * Charges `cost` credits to the key doing the current work, or throws if it
+ * has fewer left this month. Check and charge happen together, so concurrent
+ * work cannot overspend. Returns a function that refunds the charge, for
+ * work that then fails.
+ */
+export function reserveCredits(cost: number): () => void {
+  const name = meter.getStore()?.name;
+  if (!name) return () => {};
+  const k = loadKeys().find((x) => x.name === name);
+  const left = k ? remainingCredits(k) : null;
+  if (left !== null && left < cost) throw new CreditsExhausted("monthly credits used up");
+  charge(name, cost);
+  let refunded = false;
+  return () => {
+    if (!refunded) charge(name, -cost);
+    refunded = true;
+  };
+}
+
 export function chargeCurrent(credits: number): void {
   charge(meter.getStore()?.name, credits);
 }

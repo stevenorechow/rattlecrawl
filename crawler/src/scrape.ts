@@ -8,7 +8,7 @@ import { FetchError, fetchUrl } from "./fetch.js";
 import { toMarkdown, type Engine } from "./extract.js";
 import { extractJson, summarize } from "./llm.js";
 import { extractImages, extractLinks, extractMeta } from "./meta.js";
-import { chargeCurrent } from "./accounts.js";
+import { reserveCredits } from "./accounts.js";
 import { cacheGet, cacheKey, cachePut } from "./cache.js";
 import { extractEmails, extractPhoneNumbers, filterTags, parseWithRules, removeBase64Images, type ParseRules } from "./extras.js";
 import { officeKind, officeToMarkdown } from "./office.js";
@@ -160,8 +160,14 @@ export async function scrape(url: string, input: ScrapeOptions = {}): Promise<Sc
     const hit = cacheGet<ScrapeDocument>(key, opts.maxAge);
     if (hit) return { ...hit.value, metadata: { ...hit.value.metadata, cacheState: "hit", cachedAt: new Date(hit.at).toISOString() } };
   }
-  const doc = await scrapeLive(url, opts, formats);
-  chargeCurrent(1);
+  const refund = reserveCredits(1);
+  let doc: ScrapeDocument;
+  try {
+    doc = await scrapeLive(url, opts, formats);
+  } catch (e) {
+    refund();
+    throw e;
+  }
   if (!live && opts.storeInCache !== false && doc.metadata.statusCode < 400 && !doc.metadata.blocked) cachePut(key, doc);
   if (opts.maxAge) doc.metadata.cacheState = "miss";
   return doc;
