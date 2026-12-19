@@ -64,6 +64,15 @@ export interface ScrapeDocument {
   metadata: ScrapeMetadata;
 }
 
+// PDF text through pdf.js (unpdf), one section per page.
+async function pdfToMarkdown(data: Uint8Array): Promise<string> {
+  const { extractText, getDocumentProxy } = await import("unpdf");
+  const pdf = await getDocumentProxy(new Uint8Array(data));
+  const { text } = await extractText(pdf, { mergePages: false });
+  const pages = (text as string[]).map((t) => t.replace(/[ \t]+\n/g, "\n").trim());
+  return pages.length === 1 ? pages[0] + "\n" : pages.map((t, i) => `## Page ${i + 1}\n\n${t}`).join("\n\n") + "\n";
+}
+
 function cleanHtml(raw: string): string {
   return raw
     .replace(/<!--[\s\S]*?-->/g, "")
@@ -93,6 +102,7 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
   let status = 0;
   let contentType = "text/html";
   let rendered = false;
+  let bytes: Uint8Array | undefined;
   let screenshot: string | undefined;
   let actions: ScrapeDocument["actions"];
   const warnings: string[] = [];
@@ -121,13 +131,15 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
   } else {
     const res = await fetchUrl(url, { timeoutMs: opts.timeout, headers: opts.headers });
     html = res.text;
+    bytes = res.bytes;
     finalUrl = res.url;
     status = res.status;
     contentType = res.contentType || "text/html";
     if (res.truncated) warnings.push("response truncated at 10 MB");
   }
 
-  const isHtml = /html|xml/i.test(contentType) || /^\s*</.test(html.slice(0, 200));
+  const isPdf = !rendered && !!bytes && (/application\/pdf/i.test(contentType) || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46));
+  const isHtml = !isPdf && (/html|xml/i.test(contentType) || /^\s*</.test(html.slice(0, 200)));
   let markdown: string;
   let engine: Engine | "none" = "none";
   let extractMs = 0;
@@ -148,6 +160,11 @@ export async function scrape(url: string, opts: ScrapeOptions = {}): Promise<Scr
     engine = ex.engine;
     extractMs = ex.ms;
     fallbackReason = ex.fallbackReason;
+  } else if (isPdf) {
+    if (warnings.length) throw new FetchError("PDF larger than 10 MB", "UNSUPPORTED_CONTENT", status);
+    const t = performance.now();
+    markdown = await pdfToMarkdown(bytes!);
+    extractMs = performance.now() - t;
   } else if (/json/i.test(contentType)) {
     markdown = "```json\n" + html + "\n```\n";
   } else if (/^text\//i.test(contentType)) {

@@ -1,7 +1,7 @@
 {
   "name": "rattlecrawl",
   "version": "0.1.0",
-  "description": "Web scraping and crawling for LLMs, with a formally verified HTML-to-Markdown extractor written in Rattle",
+  "description": "Web pages to clean Markdown for LLMs, with a formally verified (Rattle) HTML extractor. Firecrawl-compatible API and MCP server.",
   "type": "module",
   "license": "Apache-2.0",
   "bin": {
@@ -11,7 +11,8 @@
   "scripts": {
     "build": "tsc -p .",
     "test": "tsc -p . && node --test dist/test/*.test.js",
-    "bench": "node dist/bench/bench.js"
+    "bench": "node dist/bench/bench.js",
+    "diff": "node dist/bench/diff.js"
   },
   "engines": {
     "node": ">=20"
@@ -23,6 +24,10 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "playwright": "1.63.0"
   }
 }
