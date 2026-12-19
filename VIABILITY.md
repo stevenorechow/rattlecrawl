@@ -6,9 +6,9 @@ Status: **morning report**. Last update: 2026-12-19 11:30 UTC. The Rattle compil
 
 - **The product works without Rattle.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
 - **The Rattle extractor works, but is not proved yet.**
-  - The port (`extract/`) compiles with the bootstrap compiler. Its binary gives byte-identical output to the TypeScript extractor on 2,056 inputs: the 10 real pages, 18 hostile cases and 2,000 random documents, each in both modes. It never crashed.
+  - The port (`extract/`) compiles with the bootstrap compiler. Its binary gives byte-identical output to the TypeScript extractor on 2,056 inputs, and never crashed. The inputs are the 10 real pages and 18 hostile cases, each in both modes, plus 2,000 small random documents (20–420 bytes), each in one randomly chosen mode. `extract/build-unproved.sh` reproduces the binary bit for bit.
   - The compiler caught one real bug in the port: a function that named another function's variables.
-  - The proof has not run. It needs the final compiler, and then proofs of Rattle's standard library. On this 4-core machine that is at least 10 more hours (moderate confidence). So "formally verified" cannot be claimed this morning.
+  - The proof has not run. It needs a compiler with the prover (stage 2 or later of the bootstrap), and then proofs of Rattle's logic and standard library. Stage 2 is running much faster than stage 1 did. The proof run starts as soon as a stage-2 compiler exists, and this report will be updated with its result. Until then, "formally verified" cannot be claimed.
 - **The selling point is weaker than it sounds**, even if every proof goes through:
   - Rattle's Rust dialect proves memory safety. Webclaw is written in safe Rust, which already rules out memory corruption, so "memory-safe" does not separate us from Webclaw.
   - The claim that would separate us is "proved never to crash or hang on any input". That needs plain-Rattle `#[total]` proofs, which are more work and not attempted yet.
@@ -34,7 +34,7 @@ Status: **morning report**. Last update: 2026-12-19 11:30 UTC. The Rattle compil
 | REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, map, crawl and auth tested |
 | MCP over Streamable HTTP (`/mcp`, or `/mcp/<key>` for ChatGPT) | yes | yes | yes: tools listed and called with the official MCP client |
 | MCP over stdio (`rattlecrawl mcp`) | yes | yes | yes: tools listed and called |
-| Rattle extractor (`extract/markdown/src/lib.rt`, about 1,950 lines, Rust dialect) | yes | builds unproved (stage-1 compiler); **not proved** | yes: byte-identical to TypeScript on 2,056 inputs, no crashes |
+| Rattle extractor (`extract/markdown/src/lib.rt`, about 1,950 lines, Rust dialect) | yes | builds unproved (stage-1 compiler); **not proved** | yes: byte-identical to TypeScript on 2,056 inputs, no crashes; the product's 22 tests also pass with it as the engine |
 | Differential harness, Rattle vs TypeScript (`crawler/src/bench/diff.ts`) | yes | yes | yes, against the real Rattle binary |
 
 22 automated tests pass (`cd crawler && npm test`).
@@ -78,7 +78,7 @@ Our output is compared with Firecrawl's `onlyMainContent` Markdown for the same 
   - This container has 4 cores and 15 GiB, plus 24 GiB of swap that I added.
   - Started at 06:51 UTC. Stage 0 (AnTT, built by Cargo) took 18 minutes, and stage 1 took 4 hours 5 minutes (07:10 to 11:15). Stage 2 began at 11:15; stages 3 to 5 follow it.
   - After the compiler, a first proof also has to prove the logic and the standard library. The README estimates 90 minutes on 12 cores for that, and this repository has no release with those results precomputed.
-  - Anyone who builds on Rattlecrawl inherits this cost, unless a prebuilt compiler and proof results are downloaded.
+  - Upstream (`anthropics/rattle`) publishes no releases: no prebuilt compiler and no precomputed proof results. Bootstrapping is the only documented way to get a compiler, so this cost is Rattle's, not only this sandbox's. Anyone who builds or audits Rattlecrawl's proofs pays it once per machine, until upstream ships binaries.
 - **Platform limits:** Rattle supports only x86-64 Linux. It has no package manager, and its standard library is incomplete: no networking, TLS or HTML parsing. This is why only the extractor is in Rattle and everything else is TypeScript.
 
 ## Feature parity with Firecrawl and Webclaw

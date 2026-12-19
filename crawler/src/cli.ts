@@ -12,7 +12,7 @@ import { extractFromUrls, research } from "./research.js";
 import { scrape, type Format } from "./scrape.js";
 import { search } from "./search.js";
 
-const HELP = `rattlecrawl ${VERSION}: web pages to clean Markdown, with a Rattle-verified extractor.
+const HELP = `rattlecrawl ${VERSION}: web pages to clean Markdown, with an HTML extractor written in Rattle.
 
 Usage:
   rattlecrawl scrape URL [--format markdown,links,...] [--all] [--render auto|always|never] [--json]

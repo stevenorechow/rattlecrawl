@@ -309,7 +309,7 @@ export function buildMcpServer(): McpServer {
     "rattlecrawl_engine",
     {
       title: "Extraction engine",
-      description: "Which HTML-to-Markdown engine is active (the Rattle-verified binary or the TypeScript fallback) and what has been proved about it.",
+      description: "Which HTML-to-Markdown engine is active (the Rattle-built binary or the TypeScript fallback), and what its proof manifest, if any, records.",
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

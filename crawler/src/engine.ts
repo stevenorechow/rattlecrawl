@@ -23,7 +23,7 @@ const SAMPLE =
 export async function engineInfo(): Promise<EngineInfo> {
   const bin = rattleBinary();
   if (!bin || process.env.RATTLECRAWL_ENGINE === "typescript") {
-    return { active: "typescript", note: "Set RATTLECRAWL_EXTRACTOR to the Rattle-built binary to use the verified engine." };
+    return { active: "typescript", note: "Set RATTLECRAWL_EXTRACTOR to the Rattle-built binary to use the Rattle engine." };
   }
   let proof: unknown;
   const manifest = process.env.RATTLECRAWL_PROOF_MANIFEST ?? join(dirname(bin), "proof.json");

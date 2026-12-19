@@ -1,7 +1,7 @@
 {
   "name": "rattlecrawl",
   "version": "0.1.0",
-  "description": "Web pages to clean Markdown for LLMs, with a formally verified (Rattle) HTML extractor. Firecrawl-compatible API and MCP server.",
+  "description": "Web pages to clean Markdown for LLMs, with an HTML extractor written in Rattle, a language for formally verified code. Firecrawl-compatible API and MCP server.",
   "type": "module",
   "license": "Apache-2.0",
   "bin": {
