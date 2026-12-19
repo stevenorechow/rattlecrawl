@@ -208,3 +208,12 @@ test("the page's <h1> is restored when main-content extraction left it out", asy
   const modal = `<h1 class="modal">Join the site</h1>${html}`;
   assert.equal(restoreTitle(modal, "Body\n"), "# How do I undo a commit?\n\nBody\n");
 });
+
+test("MediaWiki maintenance banners (ambox) are boilerplate; other classes with the letters are not", async () => {
+  const { htmlToMarkdown } = await import("../extract/convert.js");
+  const md = (h: string) => new TextDecoder().decode(htmlToMarkdown(new TextEncoder().encode(h), new TextEncoder().encode("https://w.example/"), true));
+  const out = md(`<main><p>Lead paragraph of the article.</p><table class="box-Multiple_issues metadata ambox ambox-content"><tr><td>This article has multiple issues.</td></tr></table><div class="ambox-x">kept</div><p>Body.</p></main>`);
+  assert.doesNotMatch(out, /multiple issues/);
+  assert.match(out, /Lead paragraph/);
+  assert.match(out, /kept/);
+});

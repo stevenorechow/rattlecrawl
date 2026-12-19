@@ -309,6 +309,8 @@ const BOILER_WORDS = [
   "nav", "navbar", "navigation", "menu", "toc", "sidebar", "footer", "header", "masthead", "banner", "ad", "ads",
   "advert", "advertisement", "share", "sharing", "social", "related", "comments", "modal", "popup", "promo",
   "newsletter", "pagination", "hidden", "noprint", "site-header", "site-footer", "site-nav", "subnav",
+  // MediaWiki's article message boxes ("This article has multiple issues").
+  "ambox",
 ];
 
 /** Whether a class list or an id, input[start..end), names boilerplate. */

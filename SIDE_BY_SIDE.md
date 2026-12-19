@@ -74,7 +74,7 @@ Webclaw returns the page title in a separate field rather than in its Markdown. 
 
 **Development set** (tuned, for completeness): Firecrawl 47/47 with 5 noise strings, rattlecrawl 47/47 with 2, Webclaw 35/36 with 4 on the 11 pages it fetched. Rattlecrawl's lead here is in noise only (Best Buy carousel prices that Firecrawl keeps), on pages its code was built against.
 
-**A finding against rattlecrawl that the checklist does not catch:** on Wikipedia it keeps the article's maintenance banners ("This article has multiple issues"), which Firecrawl drops. On LEGO it leaves out membership and shipping text that Firecrawl keeps.
+**A finding against rattlecrawl that the checklist does not catch:** on Wikipedia it kept the article's maintenance banners ("This article has multiple issues"), which Firecrawl drops. **Fixed since:** MediaWiki's `ambox` class is now boilerplate in both the Rattle converter and the TypeScript one (re-proved from a clean build, binary 905adc07; differential test 0 mismatches); live, the banners are gone from the Web scraping article and nothing else changed. On LEGO it leaves out membership and shipping text that Firecrawl keeps.
 
 ## Brand results
 

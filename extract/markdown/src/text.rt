@@ -239,6 +239,7 @@ pub fn is_boilerplate_word(input: &[u8], start: usize, end: usize) -> bool {
         || equals_ignoring_case(input, start, end, b"related") || equals_ignoring_case(input, start, end, b"comments") || equals_ignoring_case(input, start, end, b"modal") || equals_ignoring_case(input, start, end, b"popup") || equals_ignoring_case(input, start, end, b"promo")
         || equals_ignoring_case(input, start, end, b"newsletter") || equals_ignoring_case(input, start, end, b"pagination") || equals_ignoring_case(input, start, end, b"hidden") || equals_ignoring_case(input, start, end, b"noprint") || equals_ignoring_case(input, start, end, b"site-header")
         || equals_ignoring_case(input, start, end, b"site-footer") || equals_ignoring_case(input, start, end, b"site-nav") || equals_ignoring_case(input, start, end, b"subnav")
+        || equals_ignoring_case(input, start, end, b"ambox")
 }
 
 /// Whether a class list or an id, input[start..end), names boilerplate. Its words are the runs of bytes that

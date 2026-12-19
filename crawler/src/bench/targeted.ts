@@ -29,7 +29,7 @@ function listAndClassCases(): Case[] {
   for (const n of [0, 1, 9, 10, 99, 100, 101, 120, 1000, 1234]) cases.push({ name: `ol of ${n}`, html: `<ol>${"<li>x</li>".repeat(n)}</ol>`, base });
   cases.push({ name: "nested ol", html: `<ol>${"<li>a<ol>".repeat(30)}${"</ol></li>".repeat(30)}</ol>`, base });
   const classes = ["nav", "site-nav", "a  nav", "\tnav\n", "foo bar", "foo\fbar nav", " ", "", "navigation", "NAV", "x footer", "footer x",
-    "x\r\nsidebar", "menu-item", "a b c d e f g h", "cookie banner"];
+    "x\r\nsidebar", "menu-item", "a b c d e f g h", "cookie banner", "metadata ambox ambox-content", "AMBOX", "ambox-x", "mbox"];
   for (const c of classes) for (const tag of ["div", "section", "ul"]) {
     cases.push({ name: `class ${JSON.stringify(c)} on ${tag}`, html: `<main><p>keep</p><${tag} class="${c}"><p>maybe ${c}</p></${tag}><p>end</p></main>`, base });
   }
