@@ -1,0 +1,23 @@
+{
+  "name": "rattlecrawl",
+  "version": "0.1.0",
+  "description": "Web scraping and crawling for LLMs, with a formally verified HTML-to-Markdown extractor written in Rattle",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "rattlecrawl": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "tsc -p . && node --test dist/test/",
+    "bench": "node dist/bench/bench.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}
