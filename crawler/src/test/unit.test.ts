@@ -44,6 +44,20 @@ test("checkTarget refuses private hosts unless allowed", async () => {
   }
 });
 
+test("a name the host cannot resolve is left to the proxy, and only then", async () => {
+  const { execFile } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const mod = fileURLToPath(new URL("../fetch.js", import.meta.url));
+  const run = (env: Record<string, string>) =>
+    new Promise<string>((resolve) => {
+      const code = `import(${JSON.stringify(mod)}).then((f) => f.checkTarget(new URL("https://no-such-host.invalid/"))).then(() => console.log("allowed"), (e) => console.log("refused " + e.code))`;
+      const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(https?_proxy|RATTLECRAWL_PROXY|RATTLECRAWL_ALLOW_PRIVATE)$/i.test(k)));
+      execFile(process.execPath, ["-e", code], { env: { ...clean, ...env } }, (_e, out) => resolve(out.trim()));
+    });
+  assert.equal(await run({ HTTPS_PROXY: "http://127.0.0.1:9" }), "allowed");
+  assert.match(await run({}), /^refused (ENOTFOUND|EAI_AGAIN)$/);
+});
+
 test("charset decoding from header and meta", () => {
   const latin1 = new Uint8Array([0x63, 0x61, 0x66, 0xe9]);
   assert.equal(decodeBody(latin1, "text/html; charset=iso-8859-1").text, "café");
@@ -72,12 +86,25 @@ test("line diff", () => {
   assert.equal(lineDiff("same", "same"), "");
 });
 
-test("closeSchema closes objects without changing others", () => {
-  const s = closeSchema({ type: "object", properties: { a: { type: "object", properties: { b: { type: "string" } } }, c: { type: "array", items: { type: "string" } } } });
+test("closeSchema closes objects and lets scalar fields be null", () => {
+  const s = closeSchema({
+    type: "object",
+    properties: {
+      a: { type: "object", properties: { b: { type: "string" } } },
+      c: { type: "array", items: { type: "string" } },
+      rating: { type: "number", description: "Stars" },
+      kind: { type: "string", enum: ["x", "y"] },
+    },
+  });
   assert.deepEqual(s, {
     type: "object",
     additionalProperties: false,
-    properties: { a: { type: "object", additionalProperties: false, properties: { b: { type: "string" } } }, c: { type: "array", items: { type: "string" } } },
+    properties: {
+      a: { type: "object", additionalProperties: false, properties: { b: { anyOf: [{ type: "string" }, { type: "null" }] } } },
+      c: { type: "array", items: { type: "string" } },
+      rating: { anyOf: [{ type: "number" }, { type: "null" }], description: "Stars" },
+      kind: { type: "string", enum: ["x", "y"] },
+    },
   });
 });
 

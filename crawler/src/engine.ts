@@ -3,6 +3,7 @@
 // (RATTLECRAWL_PROOF_MANIFEST, or proof.json next to the binary), never from
 // this code, so the API cannot claim more than the build established.
 
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { htmlToMarkdown } from "./extract/convert.js";
@@ -39,11 +40,17 @@ export async function engineInfo(): Promise<EngineInfo> {
   } catch (e) {
     selfTest = { agrees: false, error: (e as Error).message };
   }
-  return {
-    active: "rattle",
-    binary: bin,
-    proof,
-    selfTest,
-    note: proof ? "Claims are those recorded in the build's proof manifest." : "No proof manifest found next to the binary; treat it as unverified.",
-  };
+  // A manifest vouches only for the binary whose hash it records.
+  let note = "No proof manifest found next to the binary; treat it as unverified.";
+  if (proof) {
+    const recorded = (proof as { binary_sha256?: unknown }).binary_sha256;
+    const actual = createHash("sha256").update(await readFile(bin)).digest("hex");
+    if (recorded === actual) {
+      note = "Claims are those recorded in the build's proof manifest, which matches this binary.";
+    } else {
+      note = "The proof manifest records another binary's hash; treat this binary as unverified.";
+      proof = { mismatch: true, recorded, actual };
+    }
+  }
+  return { active: "rattle", binary: bin, proof, selfTest, note };
 }

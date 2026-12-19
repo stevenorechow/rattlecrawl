@@ -12,7 +12,8 @@
     "build": "tsc -p .",
     "test": "tsc -p . && node --test dist/test/*.test.js",
     "bench": "node dist/bench/bench.js",
-    "diff": "node dist/bench/diff.js"
+    "diff": "node dist/bench/diff.js",
+    "targeted": "node dist/bench/targeted.js opt/rattlecrawl_extract"
   },
   "engines": {
     "node": ">=20"
@@ -24,6 +25,8 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "node-html-parser": "^9.0.22",
+    "undici": "^7.30.5",
     "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },

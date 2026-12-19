@@ -18,6 +18,7 @@ const FALLBACK_BYTES = 250;
 const MAX_DEPTH = 512;
 // The deepest nesting of tables that the first pass tracks.
 const MAX_TABLE_DEPTH = 64;
+const MAX_ASIDE_DEPTH = 64;
 // What the first pass learns of each table, in the order that they start.
 const TABLE_HEADED = 1; // It has a <th>, <thead> or <caption>.
 const TABLE_NESTED = 2; // It has a table inside it.
@@ -161,6 +162,14 @@ class State {
   articles = 0;
   tables = new Bytes(16);
   tableStack: number[] = [];
+  // Per <aside>, in document order: its text bytes and how many of them are link text.
+  asideText: number[] = [];
+  asideLink: number[] = [];
+  asideStack: number[] = [];
+  linkOpen = false;
+  // The second pass: how many asides have started, and whether the one starting is mostly links.
+  asideIndex = 0;
+  asideLinky = false;
   // The second pass: how many tables have started.
   tableIndex = 0;
   // The second pass.
@@ -309,6 +318,8 @@ const BOILER_WORDS = [
   "nav", "navbar", "navigation", "menu", "toc", "sidebar", "footer", "header", "masthead", "banner", "ad", "ads",
   "advert", "advertisement", "share", "sharing", "social", "related", "comments", "modal", "popup", "promo",
   "newsletter", "pagination", "hidden", "noprint", "site-header", "site-footer", "site-nav", "subnav",
+  // MediaWiki's article message boxes ("This article has multiple issues").
+  "ambox",
 ];
 
 /** Whether a class list or an id, input[start..end), names boilerplate. */
@@ -643,6 +654,31 @@ function countStartTag(s: State, tag: number): void {
   } else if ((tag === T_TH || tag === T_THEAD || tag === T_CAPTION) && s.tableStack.length > 0) {
     s.tables.data[s.tableStack[s.tableStack.length - 1]] |= TABLE_HEADED;
   }
+  if (tag === T_ASIDE) {
+    if (s.asideStack.length < MAX_ASIDE_DEPTH) s.asideStack.push(s.asideText.length);
+    s.asideText.push(0);
+    s.asideLink.push(0);
+  } else if (tag === T_A) {
+    s.linkOpen = true;
+  }
+}
+
+/** The first pass's view of an end tag. */
+function countEndTag(s: State, tag: number): void {
+  if (tag === T_TABLE && s.tableStack.length > 0) s.tableStack.pop();
+  else if (tag === T_ASIDE && s.asideStack.length > 0) s.asideStack.pop();
+  else if (tag === T_A) s.linkOpen = false;
+}
+
+/** The first pass's view of text: its non-space bytes count toward every open aside, and as link text inside <a>. */
+function countText(s: State, start: number, end: number): void {
+  if (s.asideStack.length === 0) return;
+  let n = 0;
+  for (let i = start; i < end; i++) if (!isSpace(s.input[i])) n++;
+  for (const k of s.asideStack) {
+    s.asideText[k] += n;
+    if (s.linkOpen) s.asideLink[k] += n;
+  }
 }
 
 /** Runs the tokenizer over the whole input. Pass 1 only counts roots; pass 2 writes Markdown. */
@@ -655,6 +691,7 @@ function walk(s: State, pass: number): void {
       const textStart = i;
       i = find(input, i, end, 0x3c);
       if (pass === 2) onText(s, textStart, i);
+      else countText(s, textStart, i);
       continue;
     }
     // A comment.
@@ -679,7 +716,7 @@ function walk(s: State, pass: number): void {
       const close = find(input, j, end, 0x3e);
       i = close < end ? close + 1 : end;
       if (pass === 2) onEndTag(s, tag);
-      else if (tag === T_TABLE && s.tableStack.length > 0) s.tableStack.pop();
+      else countEndTag(s, tag);
       continue;
     }
     // A start tag.
@@ -892,7 +929,10 @@ function skipKind(s: State, tag: number, root: boolean): number {
   const a = s.attrs;
   if (isAlwaysSkipped(tag) || a.hidden || a.ariaHidden || a.displayNone) return SKIP_HARD;
   if (!s.mainOnly || root) return SKIP_NONE;
-  if (tag === T_NAV || tag === T_ASIDE || tag === T_FOOTER) return SKIP_HARD;
+  if (tag === T_NAV || tag === T_FOOTER) return SKIP_HARD;
+  // An <aside> outside the main content is a sidebar. Inside it, an aside often holds the content itself (a recipe's
+  // ingredients, a byline, a product's buy box), so it goes only if it is mostly links or its class or id says so.
+  if (tag === T_ASIDE && (s.rootOpen === 0 || s.asideLinky)) return SKIP_HARD;
   if (tag === T_HEADER && s.rootOpen === 0) return SKIP_HARD;
   if (tag === T_HTML || tag === T_BODY || tag === T_MAIN) return SKIP_NONE;
   if (a.classStart >= 0 && isBoilerplate(s.input, a.classStart, a.classEnd)) return SKIP_SOFT;
@@ -917,6 +957,13 @@ function onStartTag(s: State, tag: number, selfClosing: boolean): void {
     const k = s.tableIndex;
     s.tableIndex++;
     dataTable = k < s.tables.len && s.tables.data[k] === TABLE_HEADED;
+  }
+  s.asideLinky = false;
+  if (tag === T_ASIDE) {
+    const k = s.asideIndex;
+    s.asideIndex++;
+    // More than half its text is link text: a list of links to elsewhere.
+    s.asideLinky = k < s.asideText.length && s.asideLink[k] > Math.floor(s.asideText[k] / 2);
   }
   if (tag === T_HTML || tag === T_BODY) return;
   closeImplied(s, tag);

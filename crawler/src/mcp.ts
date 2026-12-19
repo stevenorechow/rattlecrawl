@@ -5,15 +5,17 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { extractBrand } from "./brand.js";
+import { metered } from "./accounts.js";
 import { crawl } from "./crawl.js";
 import { engineInfo } from "./engine.js";
-import { fetchUrl } from "./fetch.js";
+
 import { cancelJob, createJob, finishJob, getJob, jobView } from "./jobs.js";
 import { mapSite } from "./map.js";
 import { extractFromUrls, research } from "./research.js";
-import { scrape, type Format, type ScrapeDocument } from "./scrape.js";
-import { search } from "./search.js";
+import { generateLlmsTxt } from "./llmstxt.js";
+import { listProfiles } from "./profiles.js";
+import { scrape, scrapeBrand, type Format, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
+import { search, searchImages } from "./search.js";
 import { summarize } from "./llm.js";
 
 export const VERSION = "0.1.0";
@@ -26,14 +28,47 @@ const failure = (e: unknown) => ({ ...text(`Error: ${(e as Error).message}`), is
 
 const readOnly = { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true };
 
-const formatEnum = z.enum(["markdown", "html", "rawHtml", "links", "images", "screenshot", "screenshot@fullPage", "summary", "changeTracking", "branding"]);
+const formatEnum = z.enum([
+  "markdown", "html", "rawHtml", "links", "images", "screenshot", "screenshot@fullPage", "summary", "changeTracking", "branding",
+  "emails", "phoneNumbers", "parse", "network", "file",
+]);
+
+const actionSchema = z.union([
+  z.object({ type: z.literal("wait"), milliseconds: z.number().int().min(0).max(30000).optional(), selector: z.string().optional() }),
+  z.object({ type: z.literal("click"), selector: z.string() }),
+  z.object({ type: z.literal("write"), text: z.string(), selector: z.string().optional() }),
+  z.object({ type: z.literal("press"), key: z.string() }),
+  z.object({ type: z.literal("scroll"), direction: z.enum(["up", "down"]).optional(), amount: z.number().optional() }),
+  z.object({ type: z.literal("screenshot"), fullPage: z.boolean().optional() }),
+  z.object({ type: z.literal("executeJavascript"), script: z.string() }),
+  z.object({ type: z.literal("scrape") }),
+  z.object({ type: z.literal("pdf"), landscape: z.boolean().optional(), format: z.string().optional() }),
+]);
 
 function compact(doc: ScrapeDocument) {
   return { ...doc, metadata: { ...doc.metadata } };
 }
 
+// Every tool result ends with the credits the call charged and what is left
+// this month, as text the model sees and in _meta for clients.
+function reportCredits(server: McpServer): void {
+  const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  (server as unknown as { registerTool: unknown }).registerTool = (name: string, config: unknown, handler: (...a: unknown[]) => Promise<ToolResult>) =>
+    register(name, config, async (...args: unknown[]) => {
+      const { result, credits } = await metered(() => handler(...args));
+      if (!credits) return result;
+      // ChatGPT's search and fetch tools have a fixed result shape; the cost goes in _meta only.
+      if (name === "search" || name === "fetch") return { ...result, _meta: { ...result._meta, "rattlecrawl/credits": credits } };
+      const note = `Credits: ${credits.used} used by this call${credits.remaining !== null ? `, ${credits.remaining} left this month` : ""}.`;
+      return { ...result, content: [...(result.content ?? []), { type: "text" as const, text: note }], _meta: { ...result._meta, "rattlecrawl/credits": credits } };
+    });
+}
+
+type ToolResult = { content?: { type: "text"; text: string }[]; _meta?: Record<string, unknown>; [k: string]: unknown };
+
 export function buildMcpServer(): McpServer {
   const server = new McpServer({ name: "rattlecrawl", version: VERSION });
+  reportCredits(server);
 
   server.registerTool(
     "search",
@@ -85,12 +120,72 @@ export function buildMcpServer(): McpServer {
         waitFor: z.number().int().min(0).max(30000).optional().describe("Extra milliseconds to wait after load (forces browser rendering)"),
         render: z.enum(["auto", "always", "never"]).optional().describe("Browser rendering policy (default auto)"),
         mobile: z.boolean().optional(),
+        includeTags: z.array(z.string()).optional().describe("CSS selectors to keep; everything else is dropped"),
+        excludeTags: z.array(z.string()).optional().describe("CSS selectors to drop"),
+        parseRules: z.record(z.string(), z.any()).optional().describe('For the "parse" format: field -> "css selector", "selector@attr", or { selector, type: "item"|"list", output }'),
+        networkUrls: z.array(z.string()).max(10).optional().describe('For the "network" format: URL globs of browser responses to capture'),
+        maxAge: z.number().int().min(0).optional().describe("Accept a cached result up to this many milliseconds old"),
+        languages: z.array(z.string()).optional().describe("Preferred languages, such as ['de-DE']"),
+        profile: z.string().optional().describe("Name of a saved browser profile (signed-in cookies) to use; see rattlecrawl_profiles"),
       },
       annotations: readOnly,
     },
     async (a) => {
       try {
-        return text(compact(await scrape(a.url, { formats: a.formats as Format[] | undefined, onlyMainContent: a.onlyMainContent, waitFor: a.waitFor, render: a.waitFor ? "always" : a.render, mobile: a.mobile })));
+        return text(
+          compact(
+            await scrape(a.url, {
+              formats: a.formats as Format[] | undefined,
+              onlyMainContent: a.onlyMainContent,
+              waitFor: a.waitFor,
+              render: a.waitFor ? "always" : a.render,
+              mobile: a.mobile,
+              includeTags: a.includeTags,
+              excludeTags: a.excludeTags,
+              parseOptions: a.parseRules ? { rules: a.parseRules } : undefined,
+              networkOptions: a.networkUrls ? { urls: a.networkUrls } : undefined,
+              maxAge: a.maxAge,
+              location: a.languages ? { languages: a.languages } : undefined,
+              profile: a.profile ? { name: a.profile } : undefined,
+            }),
+          ),
+        );
+      } catch (e) {
+        return failure(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "rattlecrawl_interact",
+    {
+      title: "Act on a page, then scrape it",
+      description:
+        "Open a URL in a browser, run actions (click, type, press keys, scroll, wait, run JavaScript, take screenshots, capture HTML or a PDF), " +
+        "then return the page. Actions can change things on the site, such as submitting a form. With saveProfile, the cookies and local " +
+        "storage at the end are saved under that name (for example after signing in), for later scrapes with `profile`.",
+      inputSchema: {
+        url: z.string(),
+        actions: z.array(actionSchema).min(1).max(50),
+        formats: z.array(formatEnum).optional(),
+        profile: z.string().optional().describe("Saved profile to start from, unchanged"),
+        saveProfile: z.string().optional().describe("Start from this profile if it exists, and save the cookies and storage under it afterwards"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    async (a) => {
+      try {
+        if (a.profile && a.saveProfile && a.profile !== a.saveProfile) throw new Error("give profile or saveProfile, not two different names");
+        const name = a.saveProfile ?? a.profile;
+        return text(
+          compact(
+            await scrape(a.url, {
+              formats: a.formats as Format[] | undefined,
+              actions: a.actions as ScrapeOptions["actions"],
+              profile: name ? { name, saveChanges: !!a.saveProfile } : undefined,
+            }),
+          ),
+        );
       } catch (e) {
         return failure(e);
       }
@@ -181,8 +276,10 @@ export function buildMcpServer(): McpServer {
   server.registerTool(
     "rattlecrawl_crawl_status",
     {
-      title: "Crawl status",
-      description: "Status and results of a background crawl. Use `skip` to page through results; `cancel: true` stops the crawl.",
+      title: "Job status",
+      description:
+        "Status and results of a background job: a crawl, a research question or an llms.txt. Use `skip` to page through crawl results; " +
+        "`cancel: true` stops the job.",
       inputSchema: { id: z.string(), skip: z.number().int().min(0).optional(), cancel: z.boolean().optional() },
       annotations: { readOnlyHint: false, openWorldHint: false },
     },
@@ -197,12 +294,20 @@ export function buildMcpServer(): McpServer {
     "rattlecrawl_search",
     {
       title: "Search and scrape",
-      description: "Web search; with scrape=true each result's page is also returned as Markdown.",
-      inputSchema: { query: z.string(), limit: z.number().int().min(1).max(20).optional(), scrape: z.boolean().optional() },
+      description:
+        "Web search; with scrape=true each result's page is also returned as Markdown. " +
+        'type "images" searches for images instead and returns image file URLs with their pages.',
+      inputSchema: {
+        query: z.string(),
+        limit: z.number().int().min(1).max(20).optional(),
+        scrape: z.boolean().optional(),
+        type: z.enum(["web", "images"]).optional(),
+      },
       annotations: readOnly,
     },
     async (a) => {
       try {
+        if (a.type === "images") return text(await searchImages(a.query, { limit: a.limit }));
         return text(await search(a.query, { limit: a.limit, scrapeOptions: a.scrape ? { formats: ["markdown"] } : undefined }));
       } catch (e) {
         return failure(e);
@@ -257,12 +362,46 @@ export function buildMcpServer(): McpServer {
     {
       title: "Research a question",
       description: "Search the web, read the top sources and answer the question with numbered citations. Needs an Anthropic API key on the server.",
-      inputSchema: { question: z.string(), maxSources: z.number().int().min(1).max(15).optional() },
+      inputSchema: {
+        question: z.string(),
+        maxSources: z.number().int().min(1).max(15).optional(),
+        background: z.boolean().optional().describe("Return a job id at once and poll rattlecrawl_crawl_status, instead of waiting"),
+      },
       annotations: readOnly,
     },
     async (a) => {
       try {
+        if (a.background) {
+          const job = createJob("research");
+          research(a.question, { maxSources: a.maxSources })
+            .then((r) => ((job.result = r), finishJob(job, "completed")))
+            .catch((e: Error) => finishJob(job, "failed", e.message));
+          return text({ id: job.id, status: "scraping", message: "Research started; poll rattlecrawl_crawl_status with this id." });
+        }
         return text(await research(a.question, { maxSources: a.maxSources }));
+      } catch (e) {
+        return failure(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "rattlecrawl_llmstxt",
+    {
+      title: "Generate llms.txt",
+      description:
+        "Write an llms.txt for a website (https://llmstxt.org): a title, a one-line summary and a link for each of up to maxUrls pages, " +
+        "and with showFullText the full Markdown of every page (llms-full.txt).",
+      inputSchema: {
+        url: z.string(),
+        maxUrls: z.number().int().min(1).max(100).optional().describe("Pages to include (default 10)"),
+        showFullText: z.boolean().optional(),
+      },
+      annotations: readOnly,
+    },
+    async (a) => {
+      try {
+        return text(await generateLlmsTxt(a.url, { maxUrls: a.maxUrls, showFullText: a.showFullText }));
       } catch (e) {
         return failure(e);
       }
@@ -279,8 +418,7 @@ export function buildMcpServer(): McpServer {
     },
     async ({ url }) => {
       try {
-        const r = await fetchUrl(url);
-        return text(await extractBrand(r.text, r.url));
+        return text(await scrapeBrand(url));
       } catch (e) {
         return failure(e);
       }
@@ -303,6 +441,19 @@ export function buildMcpServer(): McpServer {
         return failure(e);
       }
     },
+  );
+
+  server.registerTool(
+    "rattlecrawl_profiles",
+    {
+      title: "List saved browser profiles",
+      description:
+        "List saved browser profiles (signed-in sessions): name, cookie count and the sites they cover. A profile is saved by a scrape " +
+        'through the REST API with profile: { name, saveChanges: true } after logging in with actions, and used by rattlecrawl_scrape\'s "profile".',
+      inputSchema: {},
+      annotations: readOnly,
+    },
+    async () => text(listProfiles()),
   );
 
   server.registerTool(

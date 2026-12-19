@@ -1,0 +1,35 @@
+{
+  "binary_sha256": "0003b800941881215f0d9a9cc4f8f44539364d00fdfad418318dba29ec838fd6",
+  "verified_at": "2026-12-19T17:40:01Z",
+  "build": "cd extract && bazel clean && bazel build --jobs=3 //cli:rattlecrawl_extract (65 actions, about 25 minutes on 3 jobs; the binary is the verdict step's output). Log: extract/proof.log",
+  "compiler": {
+    "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+    "note": "rattle/build/rattle, the final compiler from ./bootstrap.sh (stages 4 and 5 equal). The rattle executable is trusted, not verified."
+  },
+  "sources_sha256": {
+    "extract/markdown/src/lib.rt": "957c33240599f1f528249cd8612a559e403ea7f4846a50e4454f75d250679aba",
+    "extract/markdown/src/entities.rt": "5d9557769896265b936159c2070d26b4a10fb23d30de2786279de35092703f6d",
+    "extract/markdown/src/text.rt": "b0797f7942c5f9e09960cdb65582deae50c610011f86a3dba40b16bc296584b5",
+    "extract/markdown/src/url.rt": "1d6264933f107b74e446aae24d0f343d2a6f4b9eb004ad2503fe682ecc01c33f",
+    "extract/markdown/src/scan.rt": "39d32f8af156285f70440474a531116af5fe4c16cf1361ff130def0aa988cc31",
+    "extract/markdown/src/state.rt": "56a8d7a3dece97d11ff2a0d006ef948b272fe42936eabbf9d0dfe0d7e4a9d985",
+    "extract/markdown/proofs/Lib.antt": "2424b0c1ff7beb7598c10cd1ad5c12ba502e3e56764f34bdae0fcb9377bf81a4",
+    "extract/markdown/proofs/Invariants.antt": "8dd5e10eeafc26e5fe1cd3d787822791e314d32171ff1c458d7d51d964108e0f",
+    "extract/markdown/BUILD.bazel": "9a8f852141fb2397d7e16d1351c567d277108dd9576719adaeb3d73e41730a60",
+    "extract/cli/src/main.rt": "c002f260ed9db21eb18d42cccbc55ec98d44d97331f70aa37e1e53f3b6f4ea66"
+  },
+  "proved": [
+    "No undefined behaviour on any input: no out-of-bounds access, use after free or other memory-safety violation (whole-program verdict).",
+    "The converter is total: all 69 functions of the markdown crate (extract/markdown/src/entities.rt, text.rt, url.rt, scan.rt and state.rt; lib.rt holds only constants) are #[total]. html_to_markdown and everything it calls never panic, overflow or index out of bounds, and always return, on any input. None has a requires.",
+    "Rattle's logic and the standard library crates it uses (core, os, heap, alloc, std) were proved in the same build, which started from bazel clean with no disk or remote cache; no precomputed proof results were taken."
+  ],
+  "not_proved": [
+    "That the output is correct Markdown. A differential test checks that instead. For this binary: byte-identical to the TypeScript extractor on 2,056 inputs (`npm run diff -- opt/rattlecrawl_extract --cases 2000`: real pages, hostile cases and random documents), 648 targeted link, list, boilerplate-class, aside (link density, nesting, unclosed links, hidden and raw text) and deep-nesting cases (`npm run targeted`), and the 48 saved benchmark pages. Earlier binaries were checked on up to 4,112 runs with the same tools.",
+    "That running out of memory or stack is impossible. #[total] does not cover it; Rattle's threat model says any run may abort then.",
+    "That the CLI wrapper (extract/cli/src/main.rt, 57 lines that read stdin and write stdout) never aborts. It is in Rattle's Rust dialect, where an overflow, a bad index or a failed unwrap aborts the process; the host then falls back to TypeScript.",
+    "Any bound on time or memory beyond termination."
+  ],
+  "axioms": "none: no foreign code, so no NAME.verdict.axioms file",
+  "trusted": "AnTT, the front end, the machine model, the rattle executable and Bazel; see rattle/docs/THREAT_MODEL.md",
+  "guarded": "Facts that hold across calls are checked at run time rather than proved, so a failure would change the output instead of crashing: nesting counters stay below usize::MAX and are not taken below 0 (inc and dec in state.rt), stack indexes from find_frame and a frame's parent are below MAX_DEPTH, table and aside indexes are within their lists, aside text counts add without overflow (add_capped), and the output is not empty when an image's alt text is written. No tested input makes a check fail; the targeted cases (crawler/src/bench/targeted.ts) also ran without aborting on an earlier binary where the older of these paths were unguarded."
+}

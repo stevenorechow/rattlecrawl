@@ -1,0 +1,184 @@
+// Copyright 2026 rattlecrawl contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Scanning a tag: its attributes, its end tag, and a byte. In plain Rattle, and every function is `#[total]`:
+//! the prover checks that it never panics, overflows or indexes out of bounds, and that it returns, on any
+//! arguments. A range past the input's end is cut at the end.
+
+#![dialect(Rattle)]
+
+use super::NONE;
+use super::text::{contains_ignoring_case, equals_ignoring_case, is_alnum, is_space, lower};
+
+/// The attributes that the extractor reads. A range is [start, end) in the input, with `start` NONE when absent.
+#[derive(Drop)]
+pub struct Attrs {
+    pub href_start: usize,
+    pub href_end: usize,
+    pub src_start: usize,
+    pub src_end: usize,
+    pub data_src_start: usize,
+    pub data_src_end: usize,
+    pub alt_start: usize,
+    pub alt_end: usize,
+    pub class_start: usize,
+    pub class_end: usize,
+    pub id_start: usize,
+    pub id_end: usize,
+    pub role_main: bool,
+    pub hidden: bool,
+    pub aria_hidden: bool,
+    pub display_none: bool,
+}
+
+#[total]
+pub fn empty_attrs() -> Attrs {
+    Attrs {
+        href_start: NONE,
+        href_end: NONE,
+        src_start: NONE,
+        src_end: NONE,
+        data_src_start: NONE,
+        data_src_end: NONE,
+        alt_start: NONE,
+        alt_end: NONE,
+        class_start: NONE,
+        class_end: NONE,
+        id_start: NONE,
+        id_end: NONE,
+        role_main: false,
+        hidden: false,
+        aria_hidden: false,
+        display_none: false,
+    }
+}
+
+/// Parses a start tag's attributes from `start`, which is after its name. Returns the index of its ">", or a
+/// value at or past `end`.
+#[total]
+pub fn parse_attrs(input: &[u8], start: usize, end: usize, attrs: &mut Attrs) -> usize
+    ensures { start ≤ result }
+{
+    *attrs = empty_attrs();
+    let end = if end < input.len() { end } else { input.len() };
+    let mut i = start;
+    while i < end {
+        // Each pass reads at least one byte: `i` ends past `pass_start`.
+        let pass_start = i;
+        while i < end && (is_space(input[i]) || input[i] == b'/') {
+            i += 1;
+        }
+        if i >= end || input[i] == b'>' {
+            return i;
+        }
+        let name_start = i;
+        while i < end && !is_space(input[i]) && input[i] != b'=' && input[i] != b'>' && input[i] != b'/' {
+            i += 1;
+        }
+        let name_end = i;
+        while i < end && is_space(input[i]) {
+            i += 1;
+        }
+        let mut value_start = NONE;
+        let mut value_end = NONE;
+        if i < end && input[i] == b'=' {
+            i += 1;
+            while i < end && is_space(input[i]) {
+                i += 1;
+            }
+            if i < end && (input[i] == b'"' || input[i] == b'\'') {
+                let quote = input[i];
+                i += 1;
+                value_start = i;
+                while i < end && input[i] != quote {
+                    i += 1;
+                }
+                value_end = i;
+                if i < end {
+                    i += 1;
+                }
+            } else {
+                value_start = i;
+                while i < end && !is_space(input[i]) && input[i] != b'>' {
+                    i += 1;
+                }
+                value_end = i;
+            }
+        }
+        if name_end == name_start {
+            i += 1;
+            continue;
+        }
+        let has_value = value_start != NONE;
+        if equals_ignoring_case(input, name_start, name_end, b"href") {
+            attrs.href_start = value_start;
+            attrs.href_end = value_end;
+        } else if equals_ignoring_case(input, name_start, name_end, b"src") {
+            attrs.src_start = value_start;
+            attrs.src_end = value_end;
+        } else if equals_ignoring_case(input, name_start, name_end, b"data-src") {
+            attrs.data_src_start = value_start;
+            attrs.data_src_end = value_end;
+        } else if equals_ignoring_case(input, name_start, name_end, b"alt") {
+            attrs.alt_start = value_start;
+            attrs.alt_end = value_end;
+        } else if equals_ignoring_case(input, name_start, name_end, b"class") {
+            attrs.class_start = value_start;
+            attrs.class_end = value_end;
+        } else if equals_ignoring_case(input, name_start, name_end, b"id") {
+            attrs.id_start = value_start;
+            attrs.id_end = value_end;
+        } else if equals_ignoring_case(input, name_start, name_end, b"role") {
+            attrs.role_main = has_value && equals_ignoring_case(input, value_start, value_end, b"main");
+        } else if equals_ignoring_case(input, name_start, name_end, b"hidden") {
+            attrs.hidden = true;
+        } else if equals_ignoring_case(input, name_start, name_end, b"aria-hidden") {
+            attrs.aria_hidden = has_value && equals_ignoring_case(input, value_start, value_end, b"true");
+        } else if equals_ignoring_case(input, name_start, name_end, b"style") {
+            attrs.display_none = has_value
+                && (contains_ignoring_case(input, value_start, value_end, b"display:none")
+                    || contains_ignoring_case(input, value_start, value_end, b"display: none"));
+        }
+    }
+    i
+}
+
+/// Finds `</name` from `start`, ignoring case, where `name` is input[name_start..name_end) and ends there.
+/// Returns its index, or `end`.
+#[total]
+pub fn find_end_tag(input: &[u8], start: usize, end: usize, name_start: usize, name_end: usize) -> usize
+    ensures { start ≤ end → start ≤ result }
+{
+    if name_start > name_end || name_end > input.len() {
+        return end;
+    }
+    let n = name_end - name_start;
+    let limit = if end < input.len() { end } else { input.len() };
+    let mut i = start;
+    while i < limit && i + 1 < limit {
+        if input[i] == b'<' && input[i + 1] == b'/' && i + 2 + n <= limit {
+            let mut k = 0;
+            while k < n && lower(input[i + 2 + k]) == lower(input[name_start + k]) {
+                k += 1;
+            }
+            if k == n && (i + 2 + n == limit || !is_alnum(input[i + 2 + n])) {
+                return i;
+            }
+        }
+        i += 1;
+    }
+    end
+}
+
+/// Finds the byte `c` from `start`. Returns its index, or a value at or past `end`.
+#[total]
+pub fn find(input: &[u8], start: usize, end: usize, c: u8) -> usize
+    ensures { start ≤ result }
+{
+    let end = if end < input.len() { end } else { input.len() };
+    let mut i = start;
+    while i < end && input[i] != c {
+        i += 1;
+    }
+    i
+}

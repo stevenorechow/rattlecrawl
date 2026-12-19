@@ -25,10 +25,13 @@ Usage:
   rattlecrawl engine                                      (which extractor is active)
   rattlecrawl serve [--port 3002] [--host 127.0.0.1]      (REST API + MCP over HTTP at /mcp)
   rattlecrawl mcp                                         (MCP over stdio)
+  rattlecrawl keys add NAME [--rate N] [--credits N]      (create an API key; per-minute and monthly limits)
 
 Environment:
   RATTLECRAWL_EXTRACTOR   path to the Rattle-built extractor binary
   RATTLECRAWL_API_KEY     bearer key required by 'serve'
+  RATTLECRAWL_KEYS_FILE   more keys, with limits and usage counting (see 'keys add')
+  RATTLECRAWL_PROXY       proxy for fetches and the browser
   ANTHROPIC_API_KEY       for extract, summary, research (model: RATTLECRAWL_MODEL, default claude-opus-5-5)
   BRAVE_API_KEY / SEARXNG_URL   search provider (default: DuckDuckGo HTML)
 `;
@@ -111,6 +114,13 @@ async function main(): Promise<number> {
     case "engine":
       out(await engineInfo());
       return 0;
+    case "keys": {
+      if (pos[0] !== "add" || !pos[1]) throw new Error("usage: rattlecrawl keys add NAME [--rate N] [--credits N]");
+      const { addKey } = await import("./accounts.js");
+      const key = addKey(pos[1], num(flags.rate), num(flags.credits));
+      out(`${key}\n(shown once; only its hash is stored in ${process.env.RATTLECRAWL_KEYS_FILE})`);
+      return 0;
+    }
     case "serve": {
       const { startServer } = await import("./server.js");
       const port = num(flags.port) ?? Number(process.env.PORT ?? 3002);
@@ -120,12 +130,14 @@ async function main(): Promise<number> {
       if (!process.env.RATTLECRAWL_API_KEY && host !== "127.0.0.1" && host !== "localhost") {
         process.stderr.write("warning: RATTLECRAWL_API_KEY is not set, so anyone who can reach this port can use it\n");
       }
+      exitOnSignal();
       return -1; // keep running
     }
     case "mcp": {
       const { StdioServerTransport } = await import("@modelcontextprotocol/sdk/server/stdio.js");
       const { buildMcpServer } = await import("./mcp.js");
       await buildMcpServer().connect(new StdioServerTransport());
+      exitOnSignal();
       return -1;
     }
     case "--version":
@@ -135,6 +147,17 @@ async function main(): Promise<number> {
   }
   process.stdout.write(HELP);
   return cmd && cmd !== "help" && cmd !== "--help" && cmd !== "-h" ? 2 : 0;
+}
+
+// Playwright installs its own SIGINT and SIGTERM handlers, which close
+// Chromium but do not end the process, so a long-running command would keep
+// serving with a closed browser. Close it and exit instead.
+function exitOnSignal(): void {
+  for (const sig of ["SIGINT", "SIGTERM"] as const) {
+    process.once(sig, () => {
+      void closeBrowser().finally(() => process.exit(0));
+    });
+  }
 }
 
 main().then(

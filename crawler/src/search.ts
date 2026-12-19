@@ -22,7 +22,7 @@ export interface SearchOptions {
 }
 
 async function brave(query: string, limit: number, o: SearchOptions): Promise<SearchResult[]> {
-  const u = new URL("https://api.search.brave.com/res/v1/web/search");
+  const u = new URL(process.env.RATTLECRAWL_BRAVE_URL ?? "https://api.search.brave.com/res/v1/web/search");
   u.searchParams.set("q", query);
   u.searchParams.set("count", String(Math.min(limit, 20)));
   if (o.country) u.searchParams.set("country", o.country);
@@ -69,6 +69,83 @@ async function duckduckgo(query: string, limit: number): Promise<SearchResult[]>
   const r = await fetchUrl(u.href);
   if (r.status >= 400) throw new Error(`DuckDuckGo search failed: HTTP ${r.status}`);
   return parseDuckDuckGo(r.text, limit);
+}
+
+// Image search, in Firecrawl v2's shape (sources: ["images"]).
+export interface ImageResult {
+  title: string;
+  imageUrl: string;
+  url: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  thumbnailUrl?: string;
+  position: number;
+}
+
+const httpUrl = (u: unknown): string | undefined => (typeof u === "string" && /^https?:\/\//i.test(u) ? u : undefined);
+
+async function braveImages(query: string, limit: number, o: SearchOptions): Promise<ImageResult[]> {
+  const u = new URL(process.env.RATTLECRAWL_BRAVE_IMAGES_URL ?? "https://api.search.brave.com/res/v1/images/search");
+  u.searchParams.set("q", query);
+  u.searchParams.set("count", String(Math.min(limit, 100)));
+  if (o.country) u.searchParams.set("country", o.country);
+  if (o.lang) u.searchParams.set("search_lang", o.lang);
+  const r = await fetchUrl(u.href, { headers: { accept: "application/json", "x-subscription-token": process.env.BRAVE_API_KEY! } });
+  if (r.status >= 400) throw new Error(`Brave image search failed: HTTP ${r.status}`);
+  const j = JSON.parse(r.text) as { results?: { title?: string; url?: string; properties?: { url?: string; width?: number; height?: number }; thumbnail?: { src?: string } }[] };
+  return (j.results ?? []).flatMap((x) => {
+    const imageUrl = httpUrl(x.properties?.url);
+    const url = httpUrl(x.url);
+    return imageUrl && url ? [{ title: x.title ?? "", imageUrl, url, imageWidth: x.properties?.width, imageHeight: x.properties?.height, thumbnailUrl: httpUrl(x.thumbnail?.src), position: 0 }] : [];
+  });
+}
+
+async function searxngImages(query: string, o: SearchOptions): Promise<ImageResult[]> {
+  const u = new URL("/search", process.env.SEARXNG_URL);
+  u.searchParams.set("q", query);
+  u.searchParams.set("format", "json");
+  u.searchParams.set("categories", "images");
+  if (o.lang) u.searchParams.set("language", o.lang);
+  const r = await fetchUrl(u.href, { headers: { accept: "application/json" } });
+  if (r.status >= 400) throw new Error(`SearXNG image search failed: HTTP ${r.status}`);
+  const j = JSON.parse(r.text) as { results?: { title?: string; url?: string; img_src?: string; thumbnail_src?: string; resolution?: string }[] };
+  return (j.results ?? []).flatMap((x) => {
+    const imageUrl = httpUrl(x.img_src);
+    const url = httpUrl(x.url);
+    const res = /^(\d+)\s*[x×]\s*(\d+)$/.exec(x.resolution ?? "");
+    return imageUrl && url ? [{ title: x.title ?? "", imageUrl, url, imageWidth: res ? Number(res[1]) : undefined, imageHeight: res ? Number(res[2]) : undefined, thumbnailUrl: httpUrl(x.thumbnail_src), position: 0 }] : [];
+  });
+}
+
+async function duckduckgoImages(query: string): Promise<ImageResult[]> {
+  // DuckDuckGo's image results need a per-query token from its search page.
+  const page = new URL("https://duckduckgo.com/");
+  page.searchParams.set("q", query);
+  page.searchParams.set("iax", "images");
+  page.searchParams.set("ia", "images");
+  const p = await fetchUrl(page.href);
+  const vqd = /vqd=["']?([\d-]+)/.exec(p.text)?.[1];
+  if (!vqd) throw new Error("DuckDuckGo image search is unavailable; set BRAVE_API_KEY or SEARXNG_URL");
+  const u = new URL("https://duckduckgo.com/i.js");
+  u.searchParams.set("q", query);
+  u.searchParams.set("vqd", vqd);
+  u.searchParams.set("o", "json");
+  u.searchParams.set("l", "us-en");
+  const r = await fetchUrl(u.href, { headers: { accept: "application/json", referer: "https://duckduckgo.com/" } });
+  if (r.status >= 400) throw new Error(`DuckDuckGo image search failed: HTTP ${r.status}`);
+  const j = JSON.parse(r.text) as { results?: { title?: string; image?: string; url?: string; thumbnail?: string; width?: number; height?: number }[] };
+  return (j.results ?? []).flatMap((x) => {
+    const imageUrl = httpUrl(x.image);
+    const url = httpUrl(x.url);
+    return imageUrl && url ? [{ title: x.title ?? "", imageUrl, url, imageWidth: x.width, imageHeight: x.height, thumbnailUrl: httpUrl(x.thumbnail), position: 0 }] : [];
+  });
+}
+
+export async function searchImages(query: string, opts: SearchOptions = {}): Promise<ImageResult[]> {
+  const limit = Math.max(1, Math.min(opts.limit ?? 10, 100));
+  const provider = searchProvider();
+  const found = provider === "brave" ? await braveImages(query, limit, opts) : provider === "searxng" ? await searxngImages(query, opts) : await duckduckgoImages(query);
+  return found.slice(0, limit).map((x, i) => ({ ...x, position: i + 1 }));
 }
 
 export function searchProvider(): string {

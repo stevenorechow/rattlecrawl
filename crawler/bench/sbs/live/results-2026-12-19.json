@@ -1,0 +1,345 @@
+{
+ "dev/github": {
+  "ok": false,
+  "status": 403,
+  "error": "HTTP 403",
+  "engine": "none",
+  "rendered": false,
+  "blocked": null,
+  "chars": 749,
+  "ms": 302
+ },
+ "dev/arxiv": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 7417,
+  "ms": 377
+ },
+ "dev/costco": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 2019,
+  "ms": 868
+ },
+ "dev/hn": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 12241,
+  "ms": 935
+ },
+ "dev/pg": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 67303,
+  "ms": 967
+ },
+ "dev/pydocs": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 38241,
+  "ms": 970
+ },
+ "dev/react": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 16646,
+  "ms": 705
+ },
+ "heldout/costcoprod": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 3261,
+  "ms": 181
+ },
+ "dev/wiki": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 49320,
+  "ms": 737
+ },
+ "dev/stripe": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 16916,
+  "ms": 1084
+ },
+ "dev/npr": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 2352,
+  "ms": 2136
+ },
+ "heldout/blog": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 49588,
+  "ms": 294
+ },
+ "heldout/arxivpdf": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "none",
+  "rendered": false,
+  "blocked": null,
+  "chars": 39791,
+  "ms": 1310
+ },
+ "heldout/mdn": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 10470,
+  "ms": 431
+ },
+ "heldout/recipe": {
+  "ok": false,
+  "status": 402,
+  "error": "HTTP 402",
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 439,
+  "ms": 202,
+  "retry": {
+   "ok": false,
+   "status": 402,
+   "error": "HTTP 402",
+   "ms": 700
+  }
+ },
+ "heldout/docsrs": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 5484,
+  "ms": 167
+ },
+ "heldout/shopify": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 10916,
+  "ms": 581
+ },
+ "heldout/wikiother": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 160072,
+  "ms": 338
+ },
+ "heldout/recipe2": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": false,
+  "blocked": null,
+  "chars": 5627,
+  "ms": 751
+ },
+ "dev/reddit": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": null,
+  "chars": 5672,
+  "ms": 11327
+ },
+ "heldout/so": {
+  "ok": true,
+  "status": 200,
+  "error": null,
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": null,
+  "chars": 71309,
+  "ms": 10938
+ },
+ "dev/g2": {
+  "ok": false,
+  "status": 403,
+  "error": "blocked: Cloudflare challenge or block (HTTP 403)",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "cloudflare",
+   "reason": "Cloudflare challenge or block (HTTP 403)"
+  },
+  "chars": 0,
+  "ms": 18825,
+  "retry": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge or block (HTTP 403)",
+   "ms": 17665
+  }
+ },
+ "heldout/news": {
+  "ok": false,
+  "status": 403,
+  "error": "blocked: Cloudflare challenge page",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "cloudflare",
+   "reason": "Cloudflare challenge page"
+  },
+  "chars": 248,
+  "ms": 19909,
+  "retry": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "ms": 19301
+  }
+ },
+ "heldout/etsy": {
+  "ok": false,
+  "status": 403,
+  "error": "blocked: DataDome check",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "datadome",
+   "reason": "DataDome check"
+  },
+  "chars": 0,
+  "ms": 18789,
+  "retry": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: DataDome check",
+   "ms": 17612
+  }
+ },
+ "dev/lego": {
+  "ok": false,
+  "status": 403,
+  "error": "blocked: Cloudflare challenge page",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "cloudflare",
+   "reason": "Cloudflare challenge page"
+  },
+  "chars": 254,
+  "ms": 22305,
+  "retry": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "ms": 18882
+  }
+ },
+ "dev/youtube": {
+  "ok": false,
+  "status": 429,
+  "error": "blocked: bot check (HTTP 429)",
+  "engine": "rattle",
+  "rendered": true,
+  "blocked": {
+   "vendor": "generic",
+   "reason": "bot check (HTTP 429)"
+  },
+  "chars": 308,
+  "ms": 23079,
+  "retry": {
+   "ok": false,
+   "status": 429,
+   "error": "blocked: bot check (HTTP 429)",
+   "ms": 21511
+  }
+ },
+ "dev/bestbuy": {
+  "ok": false,
+  "status": null,
+  "error": "TIMEOUT timed out after 60000 ms: https://www.bestbuy.com/site/shure-lightweight-sound-isolating-ear-bud-headphones-black/7705192.p?skuId=7705192",
+  "engine": null,
+  "rendered": null,
+  "blocked": null,
+  "chars": null,
+  "ms": 60008,
+  "retry": {
+   "ok": false,
+   "status": null,
+   "error": "TIMEOUT timed out after 60000 ms: https://www.bestbuy.com/site/shure-lightweight-sound-isolating-ear-bud-headphones-black/7705192.p?skuId=7705192",
+   "ms": 60006
+  }
+ },
+ "heldout/bbprod": {
+  "ok": false,
+  "status": null,
+  "error": "TIMEOUT timed out after 60000 ms: https://www.bestbuy.com/site/apple-airpods-pro-2-white/6447382.p?skuId=6447382",
+  "engine": null,
+  "rendered": null,
+  "blocked": null,
+  "chars": null,
+  "ms": 60001,
+  "retry": {
+   "ok": false,
+   "status": null,
+   "error": "TIMEOUT timed out after 60000 ms: https://www.bestbuy.com/site/apple-airpods-pro-2-white/6447382.p?skuId=6447382",
+   "ms": 60008
+  }
+ }
+}

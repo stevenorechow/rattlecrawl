@@ -5,6 +5,7 @@
 // data.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { LLM_CREDITS, reserveCredits } from "./accounts.js";
 
 export const MODEL = process.env.RATTLECRAWL_MODEL ?? "claude-opus-5-5";
 type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -53,10 +54,38 @@ export function closeSchema(schema: unknown): unknown {
   const s: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(schema)) s[k] = closeSchema(v);
   if (s.type === "object" && s.properties && s.additionalProperties === undefined) s.additionalProperties = false;
+  if (s.properties && typeof s.properties === "object") {
+    s.properties = Object.fromEntries(Object.entries(s.properties as Record<string, unknown>).map(([k, v]) => [k, nullable(v)]));
+  }
   return s;
 }
 
+// A scalar field the page may not state can be null, so a strict schema does
+// not force the model to fill it with 0 or "".
+function nullable(prop: unknown): unknown {
+  if (!prop || typeof prop !== "object" || Array.isArray(prop)) return prop;
+  const p = prop as Record<string, unknown>;
+  const t = p.type;
+  if (typeof t !== "string" || !["string", "number", "integer", "boolean"].includes(t) || p.enum || p.const !== undefined) return prop;
+  const { description, ...rest } = p;
+  return { anyOf: [rest, { type: "null" }], ...(description !== undefined ? { description } : {}) };
+}
+
+const MISSING =
+  "If the page does not state a value, use null. Never fill a missing value with 0, an empty string or an estimate; " +
+  "a rating, price or count that the page does not show is null.";
+
 async function call(prompt: string, maxTokens: number, schema?: Record<string, unknown>) {
+  const refund = reserveCredits(LLM_CREDITS);
+  try {
+    return await callModel(prompt, maxTokens, schema);
+  } catch (e) {
+    refund();
+    throw e;
+  }
+}
+
+async function callModel(prompt: string, maxTokens: number, schema?: Record<string, unknown>) {
   const stream = anthropic().beta.messages.stream({
     model: MODEL,
     max_tokens: maxTokens,
@@ -96,7 +125,7 @@ export interface ExtractRequest {
 export async function extractJson(req: ExtractRequest): Promise<{ data: unknown; model: string }> {
   const instruction = req.prompt ?? "Extract the information the schema describes.";
   const prompt =
-    `${pagesBlock(req.pages)}\n\nTask: ${instruction}\n` +
+    `${pagesBlock(req.pages)}\n\nTask: ${instruction}\n${MISSING}\n` +
     (req.schema ? "Return JSON that matches the schema." : "Return a single JSON object with the extracted fields, and nothing else.");
   if (req.schema) {
     try {

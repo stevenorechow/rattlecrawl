@@ -1,0 +1,186 @@
+{
+  "recipe1": {
+    "must": [
+      "BA’s Best Chocolate Chip Cookies",
+      "Chris Morocco",
+      "cups plus 1 Tbsp. (200 g) all-purpose flour (spooning into measuring cups, then leveling)",
+      "oz. (170 g) bittersweet chocolate (60%–70% cacao), coarsely chopped, or semisweet chocolate chips",
+      "Chris Morocco spent months developing this chocolate chip cookie recipe",
+      "Place racks in upper and lower thirds of oven; preheat to 375°. Whisk",
+      "Dough balls can be portioned 3 months ahead; freeze on cookie sheets and then transfer to a resealable plastic bag."
+    ],
+    "noise": [
+      "More from BA",
+      "Gooey Butter Cookies",
+      "Toasted Meringue Hazelnut Blondies",
+      "Join the Bon Appétit community to add comments.",
+      "Condé Nast. All rights reserved."
+    ],
+    "notes": "The only text-bearing aside inside main is a \"More from BA\" recirculation list (two other asides inside the article are empty), so no must is in an aside. Musts inside an aside within main/article: none. Noise inside an aside within main/article: #1 \"More from BA\"; #2 \"Gooey Butter Cookies\"; #3 \"Toasted Meringue Hazelnut Blondies\". All other strings are outside any such aside."
+  },
+  "recipe2": {
+    "must": [
+      "Mix together butter, garlic, red pepper flakes, lemon juice, and zest then pour over tilapia. Place lemon rounds on top and around tilapia.",
+      "Makinze Gore",
+      "unsalted butter, melted",
+      "cloves garlic, finely chopped",
+      "Preheat oven to 400°. Season tilapia with salt and pepper and place in a small baking dish.",
+      "Bake tilapia until fork-tender, 15 to 20 minutes.",
+      "Cooled leftover filets can be kept in an airtight container in your refrigerator for up to three days."
+    ],
+    "noise": [
+      "LIKE THIS RECIPE? THEN YOU'LL LOVE:",
+      "Baked Catfish",
+      "Oven-Baked Salmon",
+      "Sign up to get our latest recipes and editor favorites delivered straight to your inbox.",
+      "©2026 Hearst Magazine Media, Inc. All Rights Reserved."
+    ],
+    "notes": "The text-bearing aside inside main is a \"LIKE THIS RECIPE? THEN YOU'LL LOVE:\" recirculation box; two further asides in newsletter forms only hold a form-validation message (not used). The headline (\"Baked Tilapia\") is omitted from musts because it recurs in many related-recipe titles. No must is in an aside. Final URL is a redirect from an old recipe URL to the tilapia recipe. Musts inside an aside within main/article: none. Noise inside an aside within main/article: #1 \"LIKE THIS RECIPE? THEN YOU'LL LOVE:\"; #2 \"Baked Catfish\"; #3 \"Oven-Baked Salmon\". All other strings are outside any such aside."
+  },
+  "recipe3": {
+    "must": [
+      "Heat oil in wok or large fry pan over high heat.",
+      "Nagi Maehashi",
+      "A great Chow Mein comes down to the sauce, made of soy sauce, oyster sauce, sesame oil, sugar and cornstarch for thickening.",
+      "cornflour / cornstarch",
+      "Mix together cornflour and soy sauce, then mix in remaining ingredients.",
+      "Pour 1 tbsp of Sauce over the chicken, mix to coat, set aside to marinate for 10 minutes.",
+      "Add bean sprouts and remaining shallots/scallions. Toss through for 30 seconds or until the bean sprouts just start to wilt."
+    ],
+    "noise": [
+      "In loving memory of Dozer",
+      "Dozer was my beautiful dog and faithful companion for 14 years.",
+      "Join my free email list to receive THREE free cookbooks!",
+      "© RecipeTin Eats 2026",
+      "Notify me via e-mail if anyone answers my comment."
+    ],
+    "notes": "The single aside inside the post article is the site-wide \"In loving memory of Dozer\" memorial blurb (boilerplate). No must is in an aside. The headline (\"Chow Mein\") is omitted from musts because it recurs dozens of times on the page. Musts inside an aside within main/article: none. Noise inside an aside within main/article: #1 \"In loving memory of Dozer\"; #2 \"Dozer was my beautiful dog and faithful companion for 14 years.\". All other strings are outside any such aside."
+  },
+  "news1": {
+    "must": [
+      "Why was a second Epstein law needed, and what’s inside?",
+      "Zachary B. Wolf",
+      "Movies and books are known for sequels, but not usually laws.",
+      "Victims now have a right to obtain unredacted records about themselves, including investigative notes from the FBI known as FD-302 reports.",
+      "Duplicate documents between SDNY (Southern District of New York) and SDFL (Southern District of Florida) investigations.",
+      "Withheld under privilege - deliberative process privilege, attorney client privilege.",
+      "The Bill would allow highly political State and local prosecutors, DAs, and even other unnamed “State and local officials,” to prosecute Federal Officials"
+    ],
+    "noise": [
+      "Post to Threads",
+      "Sign in to your CNN account",
+      "Add CNN on Google",
+      "Download the CNN App"
+    ],
+    "notes": "Both asides inside main are pull-quote blocks carrying article content (a DOJ list and a Trump excerpt). There are no boilerplate asides, so no noise string is in an aside. The headline and byline sit outside the <article>/<main> elements in the raw HTML. Musts inside an aside within main/article: #5 \"Duplicate documents between SDNY (Southern District of New York) and SDFL (Southern District of Florida) investigations.\"; #6 \"Withheld under privilege - deliberative process privilege, attorney client privilege.\"; #7 \"The Bill would allow highly political State and local prosecutors, DAs, and even other unnamed “State and local officials,” to prosecute Federal Officials\". Noise inside an aside within main/article: none. All other strings are outside any such aside."
+  },
+  "news2": {
+    "must": [
+      "Canada’s December forecast: A ‘super’ El Niño and the polar vortex could mean a cold West and mild North",
+      "Published: November 25, 2026 10:49am EST",
+      "In the past six months, Canada has seen one weather extreme after another.",
+      "The previous record was Nov. 28, 1968. It tied the record on Nov. 28 last year.",
+      "Hossein Bonakdari",
+      "Full Professor, Civil Engineering, L’Université d’Ottawa/University of Ottawa",
+      "Research Assistant, Faculty of Engineering, L’Université d’Ottawa/University of Ottawa"
+    ],
+    "noise": [
+      "View all partners",
+      "Republish our articles for free, online or in print, under a Creative Commons license.",
+      "We believe in the free flow of information",
+      "Write an article and join a growing community of more than 239,000 academics and researchers from 5,692 institutions.",
+      "Academic rigor, journalistic flair"
+    ],
+    "notes": "The article holds two asides: a share widget (boilerplate) and a content sidebar holding the author names, affiliations and disclosure (content) followed by partner and republishing boilerplate. Author names appear only inside that sidebar aside. The two republishing noise strings and \"Academic rigor, journalistic flair\" sit in elements with Tailwind responsive classes (hidden md:block / hidden lg:block), i.e. visible at desktop width. Musts inside an aside within main/article: #5 \"Hossein Bonakdari\"; #6 \"Full Professor, Civil Engineering, L’Université d’Ottawa/University of Ottawa\"; #7 \"Research Assistant, Faculty of Engineering, L’Université d’Ottawa/University of Ottawa\". Noise inside an aside within main/article: #1 \"View all partners\"; #2 \"Republish our articles for free, online or in print, under a Creative Commons license.\"; #3 \"We believe in the free flow of information\". All other strings are outside any such aside."
+  },
+  "news3": {
+    "must": [
+      "2026 was the year more people stood up to Big Tech and pushed back against AI proliferation",
+      "Barbara Ortutay",
+      "Friday 18 December 2026 05:01 GMT",
+      "At times, the year's tech news seemed straight out of science fiction.",
+      "Over the summer, Flock announced changes to its platform.",
+      "The fight over Big Tech's power seems sure to continue into the new year.",
+      "Associated Press Technology Writer Kaitlyn Huamani contributed to this story."
+    ],
+    "noise": [
+      "Most popular",
+      "Ed Sheeran sends heartfelt message to outgoing BBC presenter",
+      "Sainsbury’s opening hours for Christmas and New Year’s 2026",
+      "Modern Slavery Statement",
+      "Code of conduct and complaints"
+    ],
+    "notes": "The article holds two asides: an empty one and a \"Most popular / Popular videos / Bulletin / Read next\" sidebar (boilerplate). No must is in an aside. Musts inside an aside within main/article: none. Noise inside an aside within main/article: #1 \"Most popular\"; #2 \"Ed Sheeran sends heartfelt message to outgoing BBC presenter\"; #3 \"Sainsbury’s opening hours for Christmas and New Year’s 2026\". All other strings are outside any such aside."
+  },
+  "doc1": {
+    "must": [
+      "In Astro’s default static output mode, these pages are generated at build time,",
+      "to generate your build URLs based on the file layout of your project",
+      "An Astro page file can specify dynamic route parameters in its filename to generate multiple, matching pages. For example,",
+      "src/pages/about/me.astro -> mysite.com/about/me",
+      "There is no separate “routing config” to maintain in an Astro project!",
+      "Do not use pre-processing to authorize requests by matching the request pathname against a string.",
+      "The pathname of the incoming request is not guaranteed to be the same as the route Astro matches internally, so a check such as"
+    ],
+    "noise": [
+      "Build your first site with 35 interactive Scrimba lessons",
+      "with James Q Quick",
+      "Translate this page",
+      "Edit page"
+    ],
+    "notes": "Main holds three Starlight callout asides (two tips and one caution, all content) and one sponsor aside (\"Learn Astro with James Q Quick\", boilerplate). Two more asides sit outside main. The h1 (\"Routing\") is omitted from musts because it also appears in the sidebar nav and is too generic. Musts inside an aside within main/article: #5 \"There is no separate “routing config” to maintain in an Astro project!\"; #6 \"Do not use pre-processing to authorize requests by matching the request pathname against a string.\"; #7 \"The pathname of the incoming request is not guaranteed to be the same as the route Astro matches internally, so a check such as\". Noise inside an aside within main/article: #1 \"Build your first site with 35 interactive Scrimba lessons\"; #2 \"with James Q Quick\". All other strings are outside any such aside."
+  },
+  "doc2": {
+    "must": [
+      "Core Web Vitals are the subset of Web Vitals that apply to all web pages,",
+      "Philip Walton",
+      "Published: May 4, 2020, Last updated: October 31, 2024",
+      "Metrics on the Core Web Vitals track go through a lifecycle consisting of three phases: experimental, pending, and stable.",
+      "To learn more about the research and methodology behind these recommendations, see:",
+      "Stable metrics aren't necessarily permanent. A stable metric can be retired and replaced by another metric that addresses the problem area more effectively.",
+      "Tools like Lighthouse that load pages in a simulated environment without a user cannot measure INP, as there is no user input."
+    ],
+    "noise": [
+      "Upgrade your coding agents with expert-vetted web development best practices.",
+      "Save and categorize content based on your preferences.",
+      "We want to help you build beautiful, accessible, fast, and secure websites that work cross-browser, and for all of your users.",
+      "Chrome for Developers on LinkedIn"
+    ],
+    "notes": "All five asides inside the article are Note/Key point callouts with content. There are no boilerplate asides, so no noise string is in an aside. The h1 (\"Web Vitals\") is omitted from musts because it recurs throughout the page, asides included. Musts inside an aside within main/article: #5 \"To learn more about the research and methodology behind these recommendations, see:\"; #6 \"Stable metrics aren't necessarily permanent. A stable metric can be retired and replaced by another metric that addresses the problem area more effectively.\"; #7 \"Tools like Lighthouse that load pages in a simulated environment without a user cannot measure INP, as there is no user input.\". Noise inside an aside within main/article: none. All other strings are outside any such aside."
+  },
+  "prod1": {
+    "must": [
+      "Sony WH-1000XM6 Noise-Canceling Wireless Over-Ear Headphones (Black)",
+      "$348.00",
+      "The all-new HD Noise Canceling Processor QN3 is 7x faster than its predecessor, optimizing 12 microphones in real time.",
+      "Enjoy up to 30 hours of battery life.",
+      "20 Hz to 40 kHz (Wireless)",
+      "Single-Sided Headphone Cable (4')",
+      "Limited 1-Year Manufacturer Warranty"
+    ],
+    "noise": [
+      "Thank you for your patience while we're closed for Shabbat. You may still add items to your cart or wish list for later checkout.",
+      "Manage Existing Email Subscriptions",
+      "© 2000- 2026 B&H Photo Video. 420 9th Ave, New York, NY 10001"
+    ],
+    "notes": "The <main> element wraps the whole page, header and footer included. Its single aside holds \"Items Included\" (content) plus \"Additional Resources\" links; none of it is used as noise, so prod1 has no boilerplate aside and no noise string is in an aside. The product title must also occurs inside the aside (Items Included) as well as in the h1. Musts inside an aside within main/article: #6 \"Single-Sided Headphone Cable (4')\"; #7 \"Limited 1-Year Manufacturer Warranty\". Noise inside an aside within main/article: none. All other strings are outside any such aside."
+  },
+  "prod2": {
+    "must": [
+      "Half Dome 2 Tent with Footprint",
+      "$329.00",
+      "Setup is easy with color-coded poles, clear instructions and an updated hub design",
+      "2 vestibules give you plenty of gear storage outside the doors when the fly is on",
+      "Minimum Trail Weight",
+      "4 lbs. 13.3 oz.",
+      "40-denier ripstop nylon with polyethylene coating"
+    ],
+    "noise": [
+      "Shop All Backpacking Tents",
+      "Get real advice from our experts who have been there, done that.",
+      "Get REI apps for shopping & adventure",
+      "Cooperative Action Fund"
+    ],
+    "notes": "Main holds three recommendation-carousel asides; only one has static text (\"Shop All Backpacking Tents\"), the other two are empty placeholders. So only one noise string can be in an aside. No must is in an aside. Musts inside an aside within main/article: none. Noise inside an aside within main/article: #1 \"Shop All Backpacking Tents\". All other strings are outside any such aside."
+  }
+}

@@ -1,0 +1,203 @@
+{
+ "905adc07 (shipped before; every aside dropped)": {
+  "recipe1": {
+   "must": "7/7",
+   "noise": [
+    "Join the Bon Appétit community to add comments."
+   ]
+  },
+  "recipe2": {
+   "must": "7/7",
+   "noise": [
+    "Sign up to get our latest recipes and editor favorites delivered straight to your inbox."
+   ]
+  },
+  "recipe3": {
+   "must": "7/7",
+   "noise": [
+    "Join my free email list to receive THREE free cookbooks!",
+    "Notify me via e-mail if anyone answers my comment."
+   ]
+  },
+  "news1": {
+   "must": "3/7",
+   "noise": [
+    "Add CNN on Google"
+   ]
+  },
+  "news2": {
+   "must": "4/7",
+   "noise": []
+  },
+  "news3": {
+   "must": "5/7",
+   "noise": []
+  },
+  "doc1": {
+   "must": "4/7",
+   "noise": []
+  },
+  "doc2": {
+   "must": "4/7",
+   "noise": [
+    "Upgrade your coding agents with expert-vetted web development best practices.",
+    "Save and categorize content based on your preferences."
+   ]
+  },
+  "prod1": {
+   "must": "3/7",
+   "noise": []
+  },
+  "prod2": {
+   "must": "7/7",
+   "noise": [
+    "Get real advice from our experts who have been there, done that."
+   ]
+  },
+  "_total": {
+   "must": "51/70",
+   "noise": 8
+  }
+ },
+ "v1: asides inside the main content kept unless their class or id is boilerplate (blind)": {
+  "recipe1": {
+   "must": "7/7",
+   "noise": [
+    "More from BA",
+    "Gooey Butter Cookies",
+    "Toasted Meringue Hazelnut Blondies",
+    "Join the Bon Appétit community to add comments."
+   ]
+  },
+  "recipe2": {
+   "must": "7/7",
+   "noise": [
+    "LIKE THIS RECIPE? THEN YOU'LL LOVE:",
+    "Baked Catfish",
+    "Oven-Baked Salmon",
+    "Sign up to get our latest recipes and editor favorites delivered straight to your inbox."
+   ]
+  },
+  "recipe3": {
+   "must": "7/7",
+   "noise": [
+    "In loving memory of Dozer",
+    "Dozer was my beautiful dog and faithful companion for 14 years.",
+    "Join my free email list to receive THREE free cookbooks!",
+    "Notify me via e-mail if anyone answers my comment."
+   ]
+  },
+  "news1": {
+   "must": "6/7",
+   "noise": [
+    "Add CNN on Google"
+   ]
+  },
+  "news2": {
+   "must": "7/7",
+   "noise": [
+    "View all partners"
+   ]
+  },
+  "news3": {
+   "must": "5/7",
+   "noise": []
+  },
+  "doc1": {
+   "must": "7/7",
+   "noise": [
+    "Build your first site with 35 interactive Scrimba lessons",
+    "with James Q Quick"
+   ]
+  },
+  "doc2": {
+   "must": "7/7",
+   "noise": [
+    "Upgrade your coding agents with expert-vetted web development best practices.",
+    "Save and categorize content based on your preferences."
+   ]
+  },
+  "prod1": {
+   "must": "3/7",
+   "noise": []
+  },
+  "prod2": {
+   "must": "7/7",
+   "noise": [
+    "Shop All Backpacking Tents",
+    "Get real advice from our experts who have been there, done that."
+   ]
+  },
+  "_total": {
+   "must": "63/70",
+   "noise": 20
+  }
+ },
+ "v2: v1, and asides more than half link text dropped (designed after seeing this set)": {
+  "recipe1": {
+   "must": "7/7",
+   "noise": [
+    "Join the Bon Appétit community to add comments."
+   ]
+  },
+  "recipe2": {
+   "must": "7/7",
+   "noise": [
+    "Sign up to get our latest recipes and editor favorites delivered straight to your inbox."
+   ]
+  },
+  "recipe3": {
+   "must": "7/7",
+   "noise": [
+    "In loving memory of Dozer",
+    "Dozer was my beautiful dog and faithful companion for 14 years.",
+    "Join my free email list to receive THREE free cookbooks!",
+    "Notify me via e-mail if anyone answers my comment."
+   ]
+  },
+  "news1": {
+   "must": "6/7",
+   "noise": [
+    "Add CNN on Google"
+   ]
+  },
+  "news2": {
+   "must": "7/7",
+   "noise": [
+    "View all partners"
+   ]
+  },
+  "news3": {
+   "must": "5/7",
+   "noise": []
+  },
+  "doc1": {
+   "must": "7/7",
+   "noise": [
+    "Build your first site with 35 interactive Scrimba lessons",
+    "with James Q Quick"
+   ]
+  },
+  "doc2": {
+   "must": "7/7",
+   "noise": [
+    "Upgrade your coding agents with expert-vetted web development best practices.",
+    "Save and categorize content based on your preferences."
+   ]
+  },
+  "prod1": {
+   "must": "3/7",
+   "noise": []
+  },
+  "prod2": {
+   "must": "7/7",
+   "noise": [
+    "Get real advice from our experts who have been there, done that."
+   ]
+  },
+  "_total": {
+   "must": "63/70",
+   "noise": 13
+  }
+ }
+}
