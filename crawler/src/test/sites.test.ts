@@ -101,7 +101,10 @@ test("the primary colour is the buttons' colour, not the most used one", async (
   assert.equal(vars.primary, "#0a7cff");
   const none = await extractBrand(`<meta name="theme-color" content="#2b6cb0"><p>plain</p>`, "https://acme.example/", false);
   assert.equal(none.primary, "#2b6cb0");
-  const guess = await extractBrand(`<div class="checkout-button" style="background: rgb(255, 224, 209)">Pay</div>`, "https://acme.example/", false);
+  const resolved = await extractBrand(`<style>:root{--core-brand-600:#533afd;--button-primary-bg:var(--core-brand-600);--card-accent:linear-gradient(#d563fb 0,#fff 100%)}
+    .button{background:var(--button-primary-bg)} .button:hover{background:#000080} .button--secondary{background:#e5edf5}</style>`, "https://acme.example/", false);
+  assert.equal(resolved.primary, "#533afd");
+    const guess = await extractBrand(`<div class="checkout-button" style="background: rgb(255, 224, 209)">Pay</div>`, "https://acme.example/", false);
   assert.equal(guess.primary, undefined);
 });
 

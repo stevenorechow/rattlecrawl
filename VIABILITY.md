@@ -1,11 +1,11 @@
 # Rattlecrawl: viability report
 
-Status: **morning report**. Last update: 2026-12-19 16:30 UTC. Everything below was measured in this container unless it says otherwise.
+Status: **morning report**. Last update: 2026-12-19 18:00 UTC. Everything below was measured in this container unless it says otherwise.
 
 ## Bottom line
 
-- **The product works offline; it has never fetched a real website.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
-- **Side by side with Firecrawl and Webclaw** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)): on the same HTML, rattlecrawl's extraction is slightly behind Firecrawl's (64 of 71 checked facts on a held-out set against 67; 66 after one fix found on that set) and level with Webclaw's on the pages Webclaw fetched. Fetching decided more of the comparison than extraction: Firecrawl fetched 26 of 28 pages and Webclaw 22, while rattlecrawl fetched none, because this environment blocks public websites. **It does not beat both.** Firecrawl's brand colours are also better.
+- **The product works, including on real websites.** The scraper (`crawler/`) runs today: a Firecrawl-compatible REST API, a CLI, and an MCP server for Claude and ChatGPT. Its extractor matches Firecrawl's main-content Markdown closely, with a median word F1 of 0.98 across 10 real pages.
+- **Side by side with Firecrawl and Webclaw** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)): on the same HTML, rattlecrawl's extraction is slightly behind Firecrawl's (64 of 71 checked facts on a held-out set against 67; 66 after one fix found on that set) and level with Webclaw's on the pages Webclaw fetched. Fetching decided more of the comparison than extraction. In a live run, rattlecrawl fetched 19 of 28 pages through its own fetcher, against Firecrawl's 26 and Webclaw's 22; it lost on Cloudflare, DataDome, YouTube's rate limit and Best Buy, from a data-centre address with no proxy. On the pages it fetched, its extraction matched Firecrawl's (52 of 54 held-out facts against 51). **It does not beat both: it fetches the fewest pages of the three.** Firecrawl's brand logos and colours are also better.
 - **The Rattle extractor is proved, and it works.**
   - **It is proved never to crash or hang on any input.** Every function of the HTML-to-Markdown converter (66 functions, 2,150 lines) is `#[total]`: it cannot panic, overflow, index out of bounds or loop forever, on any input, and none has a precondition.
   - **Memory safety is proved for the whole binary:** no out-of-bounds access, use after free or other undefined behaviour, on any input. No axioms are involved, because there is no foreign code.
@@ -158,7 +158,7 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 
 ## Known gaps and risks
 
-- **Never run against real sites from here:** the real-site fetch path, bot-check retries, all three search providers, every LLM path, Reddit's JSON endpoint, YouTube caption downloads, and ChatGPT itself.
+- **Run against real sites once:** 28 pages fetched live, 10 at a time (see SIDE_BY_SIDE.md). Bot-check retries in a browser ran and did not pass Cloudflare or DataDome. **Still never run against real services:** all three search providers, every LLM path, Reddit's JSON endpoint (refused this address; the browser fallback worked), YouTube caption downloads, a residential proxy, and ChatGPT itself.
 - **OAuth state grows without bound:** registered clients and issued codes are kept in memory with no limit, so a public deployment needs a cap or expiry first.
 - **DNS rebinding:** the private-address guard resolves DNS separately from the fetch. Rebinding could get past it, so a hosted deployment should also restrict egress at the network level.
 - **Jobs are saved to disk but run in one process:** a crawl survives a restart if it had finished (one still running is reported as interrupted), and jobs do not scale beyond one process.
@@ -172,8 +172,8 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 
 - **The money is not the issue.** A .com costs about $10–15 a year. The question is whether there is a business to put on it.
 - **What the side-by-side test adds** ([SIDE_BY_SIDE.md](SIDE_BY_SIDE.md)):
-  - Extraction is competitive, not better: a few facts behind Firecrawl on the same HTML and level with Webclaw.
-  - Fetching is unproven, and it is where the other two tools failed most often (Firecrawl 2 of 28 pages, Webclaw 6 of 28). Rattlecrawl's fetcher has not been run against one real site. Until it has, there is no evidence that rattlecrawl beats either tool on what users notice.
+  - Extraction is competitive, not better: level with Firecrawl and Webclaw.
+  - Fetching is where it loses. Live, it failed 9 of 28 pages (Firecrawl 2, Webclaw 6), mostly to bot protection. Anti-bot capability is what scraping buyers pay for, and it is the part Rattle does nothing for.
 - **What changed overnight:**
   - **The technical risk is retired.** Rattle proved a real 2,150-line HTML converter memory-safe and total, with no change to its output or speed. That took about 70 minutes of work once a compiler existed, and 11 minutes per clean proof. "An HTML extractor proved never to crash or hang on any input" is now a true statement about this repository, with the limits listed at the top.
   - What remains is product and market risk, not proof risk.
@@ -186,6 +186,6 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
   - The claim buyers can understand, *proved never to crash or hang on untrusted HTML*, is now true. It suits AI-agent builders and security-conscious teams who feed scraped pages to models, and it takes real work to copy: a Rust competitor would need to verify its parser with a tool such as Kani or Verus.
 - **Name risk** (low confidence): "Rattle" is Anthropic's product name. A product named after it could be read as affiliated, or draw a trademark complaint. Check before you spend on branding.
 - **If you go ahead, in order:**
-  1. Run the scraper against real sites from a normal machine (or allow this environment to reach them), rerun the side-by-side sets through rattlecrawl's own fetcher, and test the ChatGPT connector.
+  1. Rerun the live side-by-side through a residential proxy to see how much of the fetch gap that closes, and test the ChatGPT connector.
   2. Check the name and trademark question.
   3. Buy the domain and decide on hosting. Write the claim exactly: the converter is proved never to crash or hang, excluding running out of memory; output is tested against the TypeScript extractor, not proved.

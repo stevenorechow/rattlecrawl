@@ -2,9 +2,10 @@
 
 Measured on 2026-12-19 in this container. Short version:
 
-- **Fetching:** rattlecrawl fetched **no** pages. This environment's network proxy refuses public websites, and allowing them needs a change only the user can approve. Every rattlecrawl number below comes from running it offline on HTML that Firecrawl fetched. So nothing here says whether rattlecrawl gets past bot checks, logins or rate limits.
+- **Fetching (live run, added after the sites were allowed):** rattlecrawl fetched **19 of 28** pages through its own fetcher, against Firecrawl's 26 and Webclaw's 22. It lost on bot protection: Cloudflare (LEGO, G2, AP News), DataDome (Etsy), YouTube's rate limit, and two Best Buy timeouts. One more failure, GitHub, was this sandbox's proxy, not GitHub. Rattlecrawl ran from a cloud data-centre address with no proxy, which is how a self-hosted install runs by default; Firecrawl and Webclaw run on their own infrastructure.
 - **Extraction from the same HTML:** on a held-out set whose checklist was written by someone who never saw any tool's output, **rattlecrawl scored 64 of 71 facts and Firecrawl 67**, with 6 boilerplate strings against Firecrawl's 4. After one general fix, found on that set and described below, rattlecrawl scored 66. On the 9 pages Webclaw fetched, rattlecrawl and Webclaw tie at 51 of 54 once Webclaw's separately returned title is counted (49 without it).
-- **The claim "beats both" is not supported.** Rattlecrawl is slightly behind Firecrawl on extraction, level with Webclaw, behind Firecrawl on brand colours, and untested on fetching, which is where most of the failures in this test happened.
+- **Extraction on the pages rattlecrawl fetched itself:** 52 of 54 facts on the 9 held-out pages, against Firecrawl's 51 on the same pages.
+- **The claim "beats both" is not supported.** Rattlecrawl fetches the fewest pages of the three, is level with Firecrawl and Webclaw on extraction, and is behind Firecrawl on brand logos and colours.
 
 ## Method
 
@@ -20,15 +21,29 @@ Measured on 2026-12-19 in this container. Short version:
 
 | Set | Firecrawl | Webclaw | rattlecrawl |
 |---|---|---|---|
-| Development (15) | 14: Reddit refused ("URL is blocked by Firecrawl policy") | 12: Best Buy HTTP 500 (twice), G2 bot challenge (HTTP 502), YouTube HTTP 502 | not attempted |
-| Held-out (13) | 12: Allrecipes refused (same policy error) | 10: Best Buy HTTP 500 (twice), Costco timed out (twice), Etsy bot challenge | not attempted |
-| Total (28) | 26 | 22 | not attempted |
+| Development (15) | 14: Reddit refused ("URL is blocked by Firecrawl policy") | 12: Best Buy HTTP 500 (twice), G2 bot challenge (HTTP 502), YouTube HTTP 502 | 10: Cloudflare challenge on LEGO and G2; YouTube redirected to Google's "unusual traffic" page (HTTP 429); Best Buy timed out at 60 s; GitHub refused by this sandbox's proxy |
+| Held-out (13) | 12: Allrecipes refused (same policy error) | 10: Best Buy HTTP 500 (twice), Costco timed out (twice), Etsy bot challenge | 9: Cloudflare challenge on AP News; DataDome on Etsy; Allrecipes HTTP 402 (the publisher refuses this address); Best Buy timed out at 60 s |
+| Total (28) | 26 | 22 | 19 (20 of 28 would be the best case, if GitHub, blocked here by the sandbox, had worked) |
 
-Webclaw fetched both pages Firecrawl refused (Reddit, with comments, and Allrecipes).
+- Webclaw fetched both pages Firecrawl refused (Reddit, with comments, and Allrecipes).
+- Rattlecrawl fetched Reddit, which Firecrawl refused, and the Costco product, on which Webclaw timed out. Reddit's JSON endpoint refused this address (HTTP 403), so rattlecrawl fell back to rendering the page in a browser, which passed Reddit's JavaScript check and returned the post and its 4 visible comments. Webclaw returned the same post and 4 comments.
+- **Rattlecrawl's run:** all 28 pages, 10 at a time, with one retry for each failure, as for the other two (`crawler/bench/sbs/live/`, results in `results-2026-12-19.json`). Each failure came back as a clear per-page error with the blocking vendor named; none was caused by running 10 at once. Pages that needed no browser took 0.2–2.1 s; pages rendered in a browser took 11–23 s. Retries failed the same way.
+- Rattlecrawl detects these blocks and retries in a browser, but it does not solve challenges and had no proxy configured. With a residential proxy (`RATTLECRAWL_PROXY`) the result could differ; that was not tested.
 
 ## Extraction results
 
 Facts found / facts checked, and boilerplate strings present.
+
+**Live run, on the pages rattlecrawl fetched itself.** Firecrawl's and Webclaw's scores are from their own fetches of the same pages earlier in the day; news pages changed in between.
+
+| Set | Firecrawl | rattlecrawl (live) | Webclaw |
+|---|---|---|---|
+| Held-out, the 9 pages rattlecrawl fetched | 51/54, noise 2 | 52/54, noise 3 | 45/48 on 8 of them, noise 3 |
+| Development, the 9 pages rattlecrawl fetched and the checklist covers | 28/28, noise 3 | 28/28, noise 2 | 28/28, noise 3 |
+
+The held-out rattlecrawl score includes the title fix, which was found on this set. Rattlecrawl's extra point over Firecrawl is the Allbirds fit note, which the live page included and Firecrawl's earlier fetch did not keep.
+
+**Offline, on the HTML Firecrawl fetched:**
 
 **Held-out set** (the fair comparison):
 
@@ -67,20 +82,20 @@ The list came from the user's own testing of another tool. Each item is marked *
 
 | Gap | rattlecrawl now | Evidence |
 |---|---|---|
-| G2 failed with a bot challenge | **not verified**: rattlecrawl detects bot-check pages and retries them in a real browser, optionally through a proxy you supply; it does not solve CAPTCHAs. It fetched nothing live. On Firecrawl's G2 HTML it extracts the rating, 4.7 from 2,164 reviews. | blocked on network access |
-| YouTube returned no captions | **done** for finding the tracks: on the real page's HTML it finds 6 caption tracks, the length and the view count. Choosing a track and turning YouTube's caption format into text are unit-tested. **Downloading the captions was never exercised**, not even against a mock. In this run Firecrawl's Markdown had no transcript either. | `sites.test.ts` |
+| G2 failed with a bot challenge | **Not fixed.** Live, rattlecrawl hit the same wall: a Cloudflare challenge, which its browser retry did not pass, twice. It reports the block clearly (`blocked: cloudflare`) instead of returning the challenge page. On Firecrawl's G2 HTML it extracts the rating, 4.7 from 2,164 reviews. | live run |
+| YouTube returned no captions | **Not verified live:** YouTube redirected rattlecrawl to Google's "unusual traffic" page (HTTP 429), twice, so the video page itself never loaded. Offline, on the real page's HTML, it finds 6 caption tracks, the length and the view count. Choosing a track and turning YouTube's caption format into text are unit-tested. **Downloading the captions was never exercised.** In this run Firecrawl's Markdown had no transcript either. | `sites.test.ts`, live run |
 | Best Buy ratings came back as 0 | **done** for page data: a product with no reviews gets no rating (Best Buy, development set) and the held-out Best Buy page gets 4.8 from 32,784. **Tested against a mock** for LLM extraction: schema fields can be null, and the prompt says to use null rather than 0. | `sites.test.ts`, `unit.test.ts` |
-| Brand tool gave no colours or logo for stripe.com | **Partly done.** On Stripe's HTML: name "Stripe", logo = the inline Stripe SVG, a colour list and fonts. Rattlecrawl now also reports a primary colour when button rules, a CSS variable named primary, brand or accent, or `theme-color` give one; on Stripe's HTML alone none does, so it reports none. (A first version guessed #ffe0d1 from an illustration's inline style; it no longer uses inline styles for this.) Firecrawl reports #533AFD. Where Firecrawl gets that from, and whether rattlecrawl would find it in Stripe's stylesheets, was not checked. **Firecrawl's branding output is better.** Webclaw returned no colours and no logo. | `sites.test.ts` |
+| Brand tool gave no colours or logo for stripe.com | **Done for Stripe, partly elsewhere.** Live on stripe.com: name "Stripe", logo = the inline Stripe SVG, colours, fonts, and primary colour #533afd, the same as Firecrawl's. That primary colour comes from Stripe's button rule once its CSS variables are resolved, a change I made after seeing Stripe's stylesheets, so Stripe is tuned. On four sites it was not tuned on, rattlecrawl's primary colour matched Firecrawl's on Allbirds (#1990c6) and BBC Good Food (#528336) and differed on React (#404756, Firecrawl's secondary; Firecrawl says #087EA4) and MDN. On all four, rattlecrawl's logo was a favicon or touch icon while Firecrawl found the real logo. **Firecrawl's branding is still better.** Webclaw returned no colours and no logo for Stripe. | `sites.test.ts`, live run |
 | Research left out the plan price | **not verified**: research needs an Anthropic key, which this environment does not have. | none |
-| Costco search page empty; same-day pages redirect to login | **not verified**: rattlecrawl renders JavaScript pages in a browser, but fetched nothing live. Costco's category page has no products in its raw HTML, for every tool. | blocked on network access |
+| Costco search page empty; same-day pages redirect to login | **Not verified.** Live, rattlecrawl fetched a Costco category page and a Costco product page without a browser and without being blocked, but the category page has no products in its HTML, for every tool, and its automatic browser rendering did not trigger on it. Search results and same-day pages were not in the test set. | live run |
 | LEGO gallery images came back as page links | **done**: 39 image files from LEGO's product page. | development set |
 | No image search | **tested against a mock** (Brave and SearXNG image APIs). | `llm.test.ts` |
 | MCP doesn't show credits used per call | **done**: each tool result ends with "Credits: N used by this call, M left this month", plus the same in `_meta`. A failed scrape is refunded. Checked in the Docker image too. | `accounts.test.ts` |
-| Reddit threads with comments | **tested against a mock**: rattlecrawl reads Reddit's JSON endpoint and writes the post with nested comments. Firecrawl refused Reddit; Webclaw fetched it. | `sites.test.ts` |
-| 10 requests at once, per-URL batch errors, flat one credit per page | Batch errors per URL: tested on localhost. Concurrency against real sites: **not verified**. A scrape costs one credit whatever the page, a 15-page PDF included; each LLM call (JSON extraction, summary) costs 5 more. | `integration.test.ts` |
+| Reddit threads with comments | **Done live, by a different route than planned:** Reddit's JSON endpoint refused this address, so rattlecrawl rendered the thread in a browser and returned the post and its 4 visible comments, as Webclaw did. Firecrawl refused Reddit. The JSON route is tested only against a mock. | live run, `sites.test.ts` |
+| 10 requests at once, per-URL batch errors, flat one credit per page | **Done live:** 28 pages, 10 at a time; every failure was a per-page error naming its cause, and none came from concurrency. A scrape costs one credit whatever the page, a 15-page PDF included; each LLM call (JSON extraction, summary) costs 5 more. | `integration.test.ts` |
 
-## What would settle "beats both"
+## What would change the result
 
-1. Allow rattlecrawl to fetch public websites (an environment network change the user approves), and rerun both sets through rattlecrawl's own fetcher. Fetch failures decided more of this comparison than extraction did.
+1. **Bot protection is the gap.** Rattlecrawl lost 6 of 28 pages to Cloudflare, DataDome, YouTube's rate limit and Best Buy. Running it through a residential proxy (`RATTLECRAWL_PROXY`) is the cheapest test of whether that closes the gap; solving challenges is a larger project and an arms race.
 2. A fresh held-out set, so the title fix is measured on pages it was not found on.
-3. Brand colours checked live on a few sites against Firecrawl's `branding`.
+3. Brand logos: find the site's logo (an `<svg>` or `<img>` in the link to the home page) rather than falling back to the favicon.

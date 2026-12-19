@@ -12,9 +12,10 @@ export interface Brand {
   favicon?: string;
   ogImage?: string;
   themeColor?: string;
-  // The colour of the site's button rules, or of a CSS variable named
-  // primary, brand or accent; else the theme colour. Unset when the page
-  // gives none of these: the most used colour is often not the brand's.
+  // The background of the site's button rules (CSS variables resolved), or
+  // a CSS variable named primary, brand or accent; else the theme colour.
+  // Unset when the page gives none of these: the most used colour is often
+  // not the brand's.
   primary?: string;
   colors: { value: string; count: number }[];
   fonts: { family: string; count: number }[];
@@ -59,24 +60,39 @@ function inlineLogo(html: string, name: string | undefined): string | undefined 
   return undefined;
 }
 
-// Background colours of button-like rules, and colours of custom properties
-// named primary, brand or accent.
-function primaryCandidates(css: string): Map<string, number> {
-  const out = new Map<string, number>();
-  const add = (raw: string, weight: number) => {
+// The primary colour, from the strongest evidence the CSS gives: the
+// background of button rules (a rule naming "primary" counts most), with
+// var() references resolved; else a custom property named primary, brand or
+// accent. Hover, focus and disabled states and gradients are ignored.
+function primaryFromCss(css: string): string | undefined {
+  const vars = new Map<string, string>();
+  for (const m of css.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+)/g)) if (!vars.has(m[1])) vars.set(m[1], m[2].trim());
+  const resolve = (v: string, depth = 0): string => {
+    if (depth > 6) return v;
+    return v.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)/g, (_, name: string, fallback?: string) =>
+      resolve(vars.get(name) ?? fallback ?? "", depth + 1));
+  };
+  const colours = (raw: string) => {
+    const out: string[] = [];
+    if (/gradient\(/i.test(raw)) return out;
     for (const m of raw.matchAll(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\([^)]*\)/g)) {
       const c = normColor(m[0]);
-      if (c && !isNeutral(c)) out.set(c, (out.get(c) ?? 0) + weight);
+      if (c && !isNeutral(c)) out.push(c);
     }
+    return out;
   };
+  const best = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const buttons = new Map<string, number>();
+  const named = new Map<string, number>();
   for (const m of css.matchAll(/([^{}]{1,500})\{([^{}]{0,4000})\}/g)) {
     const [, selector, body] = m;
-    if (/(^|[^a-z])(btn|button|cta)([^a-z]|$)|primary/i.test(selector)) {
-      for (const d of body.matchAll(/background(?:-color)?\s*:\s*([^;]+)/gi)) add(d[1], 2);
+    if (/(^|[^a-z])(btn|button|cta)([^a-z]|$)|primary/i.test(selector) && !/:(hover|focus|active|disabled)|disabled/i.test(selector)) {
+      const weight = /primary/i.test(selector) ? 3 : 1;
+      for (const d of body.matchAll(/background(?:-color)?\s*:\s*([^;]+)/gi)) for (const c of colours(resolve(d[1]))) buttons.set(c, (buttons.get(c) ?? 0) + weight);
     }
-    for (const d of body.matchAll(/--[\w-]*(?:primary|brand|accent)[\w-]*\s*:\s*([^;]+)/gi)) add(d[1], 3);
   }
-  return out;
+  for (const [name, value] of vars) if (/primary|brand|accent/i.test(name)) for (const c of colours(resolve(value))) named.set(c, (named.get(c) ?? 0) + 1);
+  return best(buttons) ?? best(named);
 }
 
 function isNeutral(hex: string): boolean {
@@ -151,9 +167,8 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
     if (first && !first.startsWith("var(") && !/^(inherit|initial|unset)$/i.test(first)) fonts.set(first, (fonts.get(first) ?? 0) + 1);
   }
   brand.colors = [...colors].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([value, count]) => ({ value, count }));
-  const cands = [...primaryCandidates(all)].sort((a, b) => b[1] - a[1]);
   const theme = brand.themeColor ? normColor(brand.themeColor) : null;
-  brand.primary = cands[0]?.[0] ?? (theme && !isNeutral(theme) ? theme : undefined);
+  brand.primary = primaryFromCss(all) ?? (theme && !isNeutral(theme) ? theme : undefined);
   brand.fonts = [...fonts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([family, count]) => ({ family, count }));
   brand.logo ??= imgLogo ?? touchIcon ?? brand.favicon;
   return brand;
