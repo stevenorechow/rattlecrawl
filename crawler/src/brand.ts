@@ -3,6 +3,7 @@
 
 import { fetchUrl } from "./fetch.js";
 import { extractMeta, resolve, scanTags } from "./meta.js";
+import { isType, jsonLdNodes, str } from "./jsonld.js";
 
 export interface Brand {
   name?: string;
@@ -27,6 +28,33 @@ function normColor(c: string): string | null {
   return null;
 }
 
+// The site's name from the title, when no structured name exists: the title
+// segment that matches the host name, else the last segment.
+function nameFromTitle(title: string | undefined, pageUrl: string): string | undefined {
+  if (!title) return undefined;
+  const parts = title.split(/\s[|–—:-]\s/).map((p) => p.trim()).filter(Boolean);
+  const host = new URL(pageUrl).hostname.replace(/^www\./, "").split(".")[0].toLowerCase();
+  return parts.find((p) => p.toLowerCase().replace(/[^a-z0-9]/g, "") === host.replace(/[^a-z0-9]/g, "")) ?? parts.at(-1);
+}
+
+// An inline <svg> labelled as the site's logo ("Stripe logo", "Stripe"),
+// returned as a data: URL.
+function inlineLogo(html: string, name: string | undefined): string | undefined {
+  if (!name) return undefined;
+  const label = new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s+logo)?\\s*$`, "i");
+  for (const m of html.matchAll(/<svg\b[^>]*>/gi)) {
+    const open = m[0];
+    const aria = /aria-label\s*=\s*"([^"]*)"/i.exec(open)?.[1];
+    const head = html.slice(m.index! + open.length, m.index! + open.length + 200);
+    const title = /^\s*<title[^>]*>([^<]*)<\/title>/i.exec(head)?.[1];
+    if (!(aria && label.test(aria)) && !(title && label.test(title))) continue;
+    const end = html.indexOf("</svg>", m.index!);
+    if (end < 0 || end - m.index! > 64 * 1024) continue;
+    return "data:image/svg+xml;base64," + Buffer.from(html.slice(m.index!, end + 6)).toString("base64");
+  }
+  return undefined;
+}
+
 function isNeutral(hex: string): boolean {
   const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
   return Math.max(r, g, b) - Math.min(r, g, b) < 16;
@@ -34,8 +62,11 @@ function isNeutral(hex: string): boolean {
 
 export async function extractBrand(html: string, pageUrl: string, fetchCss = true): Promise<Brand> {
   const meta = extractMeta(html, pageUrl);
+  const nodes = jsonLdNodes(html);
+  const org = nodes.find((n) => isType(n, "Organization", "Corporation", "OnlineBusiness", "LocalBusiness"));
+  const site = nodes.find((n) => isType(n, "WebSite"));
   const brand: Brand = {
-    name: meta.ogSiteName ?? meta.title?.split(/\s[|–—-]\s/).pop()?.trim(),
+    name: str(org?.name) ?? str(site?.name) ?? meta.ogSiteName ?? nameFromTitle(meta.title, pageUrl),
     description: meta.description ?? meta.ogDescription,
     favicon: meta.favicon,
     ogImage: meta.ogImage,
@@ -43,6 +74,12 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
     fonts: [],
     socials: [],
   };
+  const ldLogo = str(org?.logo, "url");
+  if (ldLogo) brand.logo = resolve(ldLogo, meta.base) ?? undefined;
+  // A declared logo that is only the favicon loses to a labelled wordmark.
+  if (!brand.logo || brand.logo === brand.favicon) brand.logo = inlineLogo(html, brand.name) ?? brand.logo;
+  let imgLogo: string | undefined;
+  let touchIcon: string | undefined;
   const css: string[] = [];
   const sheets: string[] = [];
   for (const t of scanTags(html)) {
@@ -52,11 +89,19 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
       const u = resolve(a.href, meta.base);
       if (u) sheets.push(u);
     }
-    if (t.name === "link" && /apple-touch-icon/i.test(a.rel ?? "") && a.href) brand.logo ??= resolve(a.href, meta.base) ?? undefined;
-    if (t.name === "img") {
-      const hint = `${a.class ?? ""} ${a.id ?? ""} ${a.alt ?? ""} ${a.src ?? ""}`.toLowerCase();
-      if (hint.includes("logo") && a.src) brand.logo = resolve(a.src, meta.base) ?? brand.logo;
+    if (t.name === "link" && /apple-touch-icon/i.test(a.rel ?? "") && a.href) touchIcon ??= resolve(a.href, meta.base) ?? undefined;
+    // An <img> counts as the logo when its class or id says so, or its alt
+    // text is the site's name. Alt text that merely mentions a logo (a photo
+    // "in the shape of the logo", a customer's logo) does not.
+    if (t.name === "img" && a.src && !imgLogo) {
+      const hint = `${a.class ?? ""} ${a.id ?? ""}`.toLowerCase();
+      const alt = (a.alt ?? "").trim().toLowerCase();
+      const own = brand.name ? [brand.name.toLowerCase(), `${brand.name.toLowerCase()} logo`] : [];
+      if (/(^|[\s_-])(site-?|brand-?|header-?|nav-?)?logo([\s_-]|$)/.test(hint) && !/(customer|partner|client|case-study)/.test(hint) || own.includes(alt)) {
+        imgLogo = resolve(a.src, meta.base) ?? undefined;
+      }
     }
+    for (const k of ["fill", "stroke", "stop-color", "color"] as const) if (a[k]) css.push(`${k}:${a[k]}`);
     if (t.name === "a" && a.href && SOCIAL.test(a.href) && !brand.socials.includes(a.href)) brand.socials.push(a.href);
     if (a.style) css.push(a.style);
   }
@@ -80,6 +125,6 @@ export async function extractBrand(html: string, pageUrl: string, fetchCss = tru
   }
   brand.colors = [...colors].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([value, count]) => ({ value, count }));
   brand.fonts = [...fonts].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([family, count]) => ({ family, count }));
-  brand.logo ??= brand.favicon;
+  brand.logo ??= imgLogo ?? touchIcon ?? brand.favicon;
   return brand;
 }

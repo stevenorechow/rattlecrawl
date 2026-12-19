@@ -14,6 +14,8 @@ import { extractEmails, extractPhoneNumbers, filterTags, parseWithRules, removeB
 import { officeKind, officeToMarkdown } from "./office.js";
 import { checkProfileName, loadProfile, saveProfile, type ProfileOption } from "./profiles.js";
 import { render, renderAvailable, type Action, type NetworkCapture } from "./render.js";
+import { captionsToText, enrichPage, pickCaptions, type ProductInfo, type VideoInfo } from "./enrich.js";
+import { redditThread } from "./sites.js";
 
 export type Format =
   | "markdown" | "html" | "rawHtml" | "links" | "images" | "screenshot" | "screenshot@fullPage"
@@ -48,6 +50,8 @@ export interface ScrapeOptions {
   parseOptions?: { rules: ParseRules };
   networkOptions?: { urls: string[] };
   profile?: ProfileOption;
+  /** Fetch and append a YouTube video's captions. Default true. */
+  transcript?: boolean;
 }
 
 export interface ScrapeMetadata {
@@ -75,6 +79,8 @@ export interface ScrapeMetadata {
   unblockedBy?: "browser";
   cacheState?: "hit" | "miss";
   cachedAt?: string;
+  /** Set when the content came from the site's own data endpoint rather than its HTML. */
+  source?: "reddit-json";
 }
 
 export interface ScrapeDocument {
@@ -94,6 +100,10 @@ export interface ScrapeDocument {
   summary?: string;
   changeTracking?: ChangeResult;
   branding?: Brand;
+  /** Product facts from the page's JSON-LD; rating is null when the page states none. */
+  product?: ProductInfo;
+  /** YouTube video details and caption tracks. */
+  video?: VideoInfo & { transcript?: string };
   warning?: string;
   metadata: ScrapeMetadata;
 }
@@ -173,6 +183,11 @@ export async function scrape(url: string, input: ScrapeOptions = {}): Promise<Sc
   return doc;
 }
 
+function wantsBrowserFor(opts: ScrapeOptions, formats: Set<Format>): boolean {
+  return opts.render === "always" || !!opts.actions?.length || formats.has("screenshot") || formats.has("screenshot@fullPage") || !!opts.mobile ||
+    !!opts.profile || formats.has("network");
+}
+
 async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>): Promise<ScrapeDocument> {
   const mainOnly = opts.includeTags?.length ? false : (opts.onlyMainContent ?? true);
   const profile = opts.profile ? loadProfile(opts.profile.name) : undefined;
@@ -181,9 +196,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   const headers = languages.length
     ? { "accept-language": languages.map((l, i) => (i ? `${l};q=${Math.max(0.1, 1 - i * 0.1).toFixed(1)}` : l)).join(", "), ...opts.headers }
     : opts.headers;
-  const wantsBrowser =
-    opts.render === "always" || !!opts.actions?.length || formats.has("screenshot") || formats.has("screenshot@fullPage") || !!opts.mobile ||
-    !!opts.profile || formats.has("network");
+  const wantsBrowser = wantsBrowserFor(opts, formats);
   let html = "";
   let finalUrl = url;
   let status = 0;
@@ -196,6 +209,25 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   let truncated = false;
   const warnings: string[] = [];
   if (opts.location?.country && !process.env.RATTLECRAWL_PROXY) warnings.push("location.country has no effect without a proxy in that country (RATTLECRAWL_PROXY)");
+
+  // Reddit threads: the post and its comment tree from Reddit's JSON, when
+  // only text formats are asked for. Falls through to the page on failure.
+  const textOnly = [...formats].every((f) => f === "markdown" || f === "summary" || f === "json");
+  if (textOnly && !wantsBrowserFor(opts, formats)) {
+    const thread = await redditThread(url, opts.timeout);
+    if (thread) {
+      const doc: ScrapeDocument = {
+        metadata: { title: thread.title, sourceURL: url, url, statusCode: thread.status, contentType: "application/json", rendered: false, engine: "none", extractMs: 0, source: "reddit-json" },
+      };
+      if (formats.has("markdown")) doc.markdown = thread.markdown;
+      const page = { url, markdown: thread.markdown };
+      const llm: Promise<void>[] = [];
+      if (formats.has("json")) llm.push(extractJson({ pages: [page], schema: opts.jsonOptions?.schema, prompt: opts.jsonOptions?.prompt }).then((r) => void (doc.json = r.data)));
+      if (formats.has("summary")) llm.push(summarize(page, opts.summaryLength).then((x) => void (doc.summary = x)));
+      await Promise.all(llm);
+      return doc;
+    }
+  }
 
   let resHeaders: Record<string, string> = {};
   const doRender = async (browserUserAgent = false) => {
@@ -256,6 +288,8 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   const isPdf = !office && !rendered && !!bytes && (/application\/pdf/i.test(contentType) || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46));
   const isHtml = !isPdf && !office && (/html|xml/i.test(contentType) || /^\s*</.test(html.slice(0, 200)));
   let markdown: string;
+  let product: ProductInfo | undefined;
+  let video: ScrapeDocument["video"];
   let engine: Engine | "none" = "none";
   let extractMs = 0;
   let fallbackReason: string | undefined;
@@ -273,7 +307,23 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
         warnings.push(`browser render failed: ${(e as Error).message}`);
       }
     }
-    markdown = ex.markdown;
+    const en = enrichPage(html, finalUrl, ex.markdown);
+    markdown = en.markdown;
+    product = en.product;
+    video = en.video;
+    if (video?.captions.length && opts.transcript !== false) {
+      const track = pickCaptions(video.captions, languages);
+      try {
+        const r = await fetchUrl(track!.url + "&fmt=json3", { timeoutMs: 10_000, maxBytes: 4 * 1024 * 1024 });
+        const text = r.status < 400 && r.text.trim() ? captionsToText(r.text) : "";
+        if (text) {
+          video = { ...video, transcript: text };
+          markdown = markdown.replace(/\s*$/, "\n\n") + `### Transcript (${track!.language}${track!.auto ? ", automatic" : ""})\n\n${text}\n`;
+        } else warnings.push(`captions for ${track!.language} came back empty (HTTP ${r.status})`);
+      } catch (e) {
+        warnings.push(`could not fetch captions: ${(e as Error).message}`);
+      }
+    }
     engine = ex.engine;
     extractMs = ex.ms;
     fallbackReason = ex.fallbackReason;
@@ -349,6 +399,8 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   }
   if (formats.has("links")) doc.links = isHtml ? extractLinks(html, meta.base).map((l) => l.url) : [];
   if (formats.has("images")) doc.images = isHtml ? extractImages(html, meta.base) : [];
+  if (product) doc.product = product;
+  if (video) doc.video = video;
   if (screenshot) doc.screenshot = screenshot;
   if (actions) doc.actions = actions;
   if (formats.has("branding") && isHtml) doc.branding = await extractBrand(html, finalUrl);
