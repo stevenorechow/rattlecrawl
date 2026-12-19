@@ -2,7 +2,7 @@
 
 rattlecrawl turns web pages into clean Markdown for LLMs. It has the same jobs as Firecrawl and Webclaw: scrape, crawl, map, search, structured extraction, summaries and research. It speaks Firecrawl's REST API, so existing clients work, and it runs as an MCP server for Claude and ChatGPT.
 
-The HTML-to-Markdown step can run in a binary built with [Rattle](../rattle), a Rust-like language whose compiler proves programs memory-safe. That binary is in [`../extract`](../extract). Set `RATTLECRAWL_EXTRACTOR` to its path to use it. If it is not set, or the binary fails on a page, the TypeScript extractor in `src/extract/convert.ts` produces the same output. Every response reports which one ran, in `metadata.engine`. [`../VIABILITY.md`](../VIABILITY.md) has the current state of the Rattle build and what it proves.
+The HTML-to-Markdown step can run in a binary built with [Rattle](../rattle), a Rust-like language whose compiler proves programs correct against their contracts. See [The proved extractor](#the-proved-extractor).
 
 ## Quick start
 
@@ -21,12 +21,29 @@ JavaScript rendering, screenshots and page actions need Playwright and Chromium:
 
 | Variable | Purpose |
 |---|---|
-| `RATTLECRAWL_EXTRACTOR` | Path to the Rattle-built extractor binary |
+| `RATTLECRAWL_EXTRACTOR` | Path to the Rattle-built extractor binary, such as `opt/rattlecrawl_extract` |
+| `RATTLECRAWL_ENGINE=typescript` | Uses the TypeScript extractor even when a binary is set |
+| `RATTLECRAWL_PROOF_MANIFEST` | The binary's proof manifest, if it is not `proof.json` beside the binary |
 | `RATTLECRAWL_API_KEY` | Bearer key that `serve` requires. Without it the server is open, so keep it on localhost. |
 | `ANTHROPIC_API_KEY` | Enables JSON extraction, summaries and research. The model is `RATTLECRAWL_MODEL`, default `claude-opus-5-5`. |
 | `BRAVE_API_KEY`, `SEARXNG_URL` | Search provider. With neither set, search uses DuckDuckGo's HTML page, which is best effort. |
 | `RATTLECRAWL_ALLOW_PRIVATE=1` | Allows fetching private and loopback addresses. These are refused by default. |
 | `RATTLECRAWL_STATE_DIR` | Where change tracking stores earlier versions of pages |
+
+## The proved extractor
+
+`opt/rattlecrawl_extract` is the extractor in [`../extract`](../extract), compiled and proved by Rattle. Set `RATTLECRAWL_EXTRACTOR` to its path to use it; the Docker image does this.
+
+- **What is proved:** the binary has no undefined behaviour on any input. It cannot read or write out of bounds, use freed memory or otherwise break memory safety. The proof covers the whole program, Rattle's standard library included, and uses no axioms.
+- **What is not proved:**
+  - That the Markdown is right. Instead, a differential test checks that the binary's output is byte-identical to the TypeScript extractor's: `npm run diff -- opt/rattlecrawl_extract --cases 2000`.
+  - That it never aborts. An overflow or a bad index aborts the process, and rattlecrawl then falls back to the TypeScript extractor for that page.
+  - Anything about time or memory use.
+- **The manifest:** `opt/proof.json` records these claims, with the hashes of the binary, the compiler and the sources. `rattlecrawl engine` shows it only when its hash matches the binary in use; otherwise it says to treat the binary as unverified.
+- **Which engine ran:** every response reports it in `metadata.engine`. If the binary is missing or fails, the TypeScript extractor in `src/extract/convert.ts` produces the same output.
+- **Rebuilding it:** on x86-64 Linux with Rattle's compiler at `../rattle/build/rattle`, run `cd ../extract && bazel build //cli:rattlecrawl_extract`. That proves the extractor, Rattle's logic and its standard library. Building the compiler from source takes hours; see [`../rattle/README.md`](../rattle/README.md). For quick, unproved builds during the bootstrap, use `../extract/build-unproved.sh`.
+
+[`../VIABILITY.md`](../VIABILITY.md) has the measurements.
 
 ## REST API (Firecrawl v1 shape)
 

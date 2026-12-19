@@ -1,7 +1,7 @@
 {
   "binary_sha256": "3bc78dd2fd77092e976393ff53338039b996ce3211f5e3591674456eddca4d0b",
   "verified_at": "2026-12-19T12:42:49Z",
-  "build": "cd extract && bazel build //cli:rattlecrawl_extract (o3; the binary is the verdict step's output)",
+  "build": "cd extract && bazel build //cli:rattlecrawl_extract (o3; the binary is the verdict step's output). Log: extract/proof.log",
   "compiler": {
     "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
     "note": "rattle/build/stage2/rattle from ./bootstrap.sh. Later stages rebuild the same source; the rattle executable is trusted, not verified, at every stage."
@@ -15,7 +15,7 @@
     "Rattle's logic and the standard library crates it uses (core, os, heap, alloc, std) were proved in the same build; no precomputed proof results were taken."
   ],
   "not_proved": [
-    "That the output is correct Markdown. A differential test checks that instead: byte-identical to the TypeScript extractor on 4,112 inputs.",
+    "That the output is correct Markdown. A differential test checks that instead: byte-identical to the TypeScript extractor on 4,056 distinct inputs (10 real pages and 18 hostile cases in both modes, and 4,000 random documents of 20-420 fragments each).",
     "That it never aborts. In the Rust dialect, overflow, a bad index or a failed unwrap abort the process; the host then falls back to TypeScript.",
     "That it terminates, or any bound on time or memory. Running out of stack or heap may abort."
   ],

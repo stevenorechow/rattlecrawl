@@ -9,7 +9,7 @@ Status: **morning report**. Last update: 2026-12-19 13:00 UTC. Everything below 
   - `bazel build //cli:rattlecrawl_extract` passed every proof step: the extractor's contracts, typing and theorem, and the whole-program verdict. The same build proved Rattle's logic and the standard library crates it uses. It took no precomputed results.
   - **What that proves:** the binary has no undefined behaviour on any input. It cannot read or write out of bounds, use freed memory or otherwise violate memory safety. No axioms are involved, because there is no foreign code.
   - **What it does not prove:**
-    - That the output is right. The differential test checks that: the proved binary's output is byte-identical to the TypeScript extractor's on 4,112 inputs, and it never crashed.
+    - That the output is right. The differential test checks that: the proved binary's output is byte-identical to the TypeScript extractor's on 4,056 distinct inputs, and it never crashed. Those are the 10 real pages and 18 hostile cases, each in both modes, plus 4,000 small random documents of 20–420 fragments each (tags, text, entities, comments, invalid UTF-8).
     - That it never aborts. In Rattle's Rust dialect, an overflow, a bad index or a failed `unwrap` aborts the process; the product then falls back to TypeScript.
     - That it finishes or stays within any time or memory bound.
   - **Speed:** the proved binary (O3) is about as fast as the TypeScript extractor, even though each call starts a new process. It is faster on large pages, for example 9.5 ms against 14.6 ms on MDN.
@@ -40,7 +40,7 @@ Status: **morning report**. Last update: 2026-12-19 13:00 UTC. Everything below 
 | REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, map, crawl and auth tested |
 | MCP over Streamable HTTP (`/mcp`, or `/mcp/<key>` for ChatGPT) | yes | yes | yes: tools listed and called with the official MCP client |
 | MCP over stdio (`rattlecrawl mcp`) | yes | yes | yes: tools listed and called |
-| Rattle extractor (`extract/`, about 1,950 lines, Rust dialect) | yes | **proved** (memory safety; see above) | yes: byte-identical to TypeScript on 4,112 inputs, no crashes; the product's 22 tests pass with it as the engine |
+| Rattle extractor (`extract/`, about 1,950 lines, Rust dialect) | yes | **proved** (memory safety; see above) | yes: byte-identical to TypeScript on 4,056 inputs, no crashes; the product's 22 tests pass with it as the engine |
 | Differential harness, Rattle vs TypeScript (`crawler/src/bench/diff.ts`) | yes | yes | yes, against the proved binary |
 
 22 automated tests pass (`cd crawler && npm test`), both with the TypeScript engine and with the proved Rattle binary.
@@ -74,11 +74,11 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 - **How the product uses it:**
   - The product runs it as a subprocess when `RATTLECRAWL_EXTRACTOR` is set, and falls back to TypeScript if it fails.
   - Every response's `metadata.engine` says which engine ran.
-  - `rattlecrawl engine` (and the MCP tool `rattlecrawl_engine`) shows the proof manifest, `extract/proof.json`, only if the hash it records matches the binary in use. Otherwise it says to treat the binary as unverified.
+  - `rattlecrawl engine` (and the MCP tool `rattlecrawl_engine`) shows the proof manifest, `crawler/opt/proof.json` (read from beside the binary), only if the hash it records matches the binary in use. Otherwise it says to treat the binary as unverified.
 - **The proof run:**
   - 12:05 to 12:42 UTC, 65 Bazel actions, limited to 2 CPUs while the bootstrap kept running.
   - The compiler was the bootstrap's stage 2 (`build/stage2/rattle`), which has the prover. Later stages rebuild the same compiler source. Rattle's threat model trusts the `rattle` executable at every stage rather than verifying it.
-  - The binary's SHA-256 is recorded in `extract/proof.json`, with the compiler's and the sources' hashes.
+  - The proved binary is committed at `crawler/opt/rattlecrawl_extract`, which the Dockerfile copies. Its SHA-256 is recorded in `crawler/opt/proof.json`, with the compiler's and the sources' hashes. A trimmed Bazel log, listing every proof step that ran, is in `extract/proof.log`.
 - **What is trusted** (from `rattle/docs/THREAT_MODEL.md`): AnTT's kernel, the compiler's front end, the x86 and Linux models, the `rattle` executable and Bazel. Rattle is a research preview, and its threat model lists known holes in these.
 - **Unproved build for quick iteration:** `extract/build-unproved.sh` builds the extractor in seconds with the stage-1 compiler, with no proofs. It reproduces its binary bit for bit.
 - **Compiler bootstrap cost:** this is a viability finding in its own right.
@@ -139,12 +139,14 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 **Recommendation: buy it only if you will spend the next few weeks on this.** If you won't, skip it. Confidence: moderate.
 
 - **The money is not the issue.** A .com costs about $10–15 a year. The question is whether there is a business to put on it.
-- **What changed overnight:** the technical risk is retired. Rattle can prove a real 1,950-line parser memory-safe, in 37 minutes once a compiler exists, with no change to the code's behaviour or speed. "A formally verified extractor" is now a true statement about this repository.
+- **What changed overnight:**
+  - **One technical risk is retired.** Rattle proved a real 1,950-line parser memory-safe, in 37 minutes once a compiler existed, with no change to the code's behaviour or speed. "A formally verified extractor" is now a true statement about this repository, in that sense.
+  - **The risk that matters for the selling point is untouched.** The `#[total]` proof ("never crashes or hangs") has not been attempted. Rattle's guide warns that large functions can exceed the prover's step limit and that some code is not supported yet, so it may need the parser restructured.
 - **Against:**
   - The market risk is unchanged. The product is a capable self-hosted Firecrawl alternative, but Firecrawl and Webclaw win on what scraping buyers choose by: anti-bot handling, proxies, hosting and reliability.
   - The proved property, memory safety, is one that Rust users already believe they have.
 - **For:**
-  - It is a first: no other scraper can show a machine-checked proof for its parser.
+  - Neither Firecrawl nor Webclaw can show a machine-checked proof for its parser. Whether any other scraper can, I have not checked.
   - The angle that would matter to buyers is a parser for untrusted HTML that is *proved never to crash or hang* (`#[total]`). It suits AI-agent builders and security-conscious teams who feed scraped pages to models, and no competitor can match it. It is weeks of proof work.
 - **Name risk** (low confidence): "Rattle" is Anthropic's product name. A product named after it could be read as affiliated, or draw a trademark complaint. Check before you spend on branding.
 - **If you go ahead, in order:**
