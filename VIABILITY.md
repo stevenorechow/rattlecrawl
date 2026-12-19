@@ -149,7 +149,7 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 - **DNS rebinding:** the private-address guard resolves DNS separately from the fetch. Rebinding could get past it, so a hosted deployment should also restrict egress at the network level.
 - **Job store is in memory:** crawl and batch jobs are lost on restart, and they do not scale beyond one process.
 - **Fallback model on refusal:** LLM calls send `fallbacks: "default"` (the server-side fallback beta). If Claude declines a request, the API retries it on a fallback model.
-- **The Docker image** builds and runs. In the container, against a local page, I checked health, auth, scraping with the Rattle engine and its manifest, JavaScript rendering with a screenshot, and MCP over HTTP. I repeated the check with the shipped binary (77294ff7): the image reports the Rattle engine and its manifest, resolves a relative link (`../x/./y?q=1`) correctly, and lists all 14 MCP tools. Building behind a TLS-inspecting proxy needs its CA passed as a build secret (see the Dockerfile).
+- **The Docker image** builds and runs. In the container, against a local page, I checked health, auth, scraping with the Rattle engine and its manifest, JavaScript rendering with a screenshot, and MCP over HTTP. I repeated the check with the shipped binary (77294ff7): the image reports the Rattle engine and its manifest, resolves a relative link (`../x/./y?q=1`) correctly, and lists all 14 MCP tools. A last rebuild at commit 1ed4fe39d passed the same checks plus page actions on a page whose CSP blocks `eval`, and `docker stop` took 0.1 s. Building behind a TLS-inspecting proxy needs its CA passed as a build secret (see the Dockerfile).
 
 ## Domain recommendation
 
