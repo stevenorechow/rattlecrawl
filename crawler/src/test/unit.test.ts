@@ -72,12 +72,25 @@ test("line diff", () => {
   assert.equal(lineDiff("same", "same"), "");
 });
 
-test("closeSchema closes objects without changing others", () => {
-  const s = closeSchema({ type: "object", properties: { a: { type: "object", properties: { b: { type: "string" } } }, c: { type: "array", items: { type: "string" } } } });
+test("closeSchema closes objects and lets scalar fields be null", () => {
+  const s = closeSchema({
+    type: "object",
+    properties: {
+      a: { type: "object", properties: { b: { type: "string" } } },
+      c: { type: "array", items: { type: "string" } },
+      rating: { type: "number", description: "Stars" },
+      kind: { type: "string", enum: ["x", "y"] },
+    },
+  });
   assert.deepEqual(s, {
     type: "object",
     additionalProperties: false,
-    properties: { a: { type: "object", additionalProperties: false, properties: { b: { type: "string" } } }, c: { type: "array", items: { type: "string" } } },
+    properties: {
+      a: { type: "object", additionalProperties: false, properties: { b: { anyOf: [{ type: "string" }, { type: "null" }] } } },
+      c: { type: "array", items: { type: "string" } },
+      rating: { anyOf: [{ type: "number" }, { type: "null" }], description: "Stars" },
+      kind: { type: "string", enum: ["x", "y"] },
+    },
   });
 });
 

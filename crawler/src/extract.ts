@@ -3,6 +3,7 @@
 // stdout); otherwise, or if the binary fails, the TypeScript reference
 // extractor runs in process. Every result says which engine produced it.
 
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { htmlToMarkdown } from "./extract/convert.js";
@@ -19,9 +20,16 @@ export interface ExtractResult {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+// The extractor binary: RATTLECRAWL_EXTRACTOR, else the one shipped in this
+// package's opt/ folder. RATTLECRAWL_EXTRACTOR=none forces the TypeScript
+// converter.
+const BUNDLED = fileURLToPath(new URL("../opt/rattlecrawl_extract", import.meta.url));
+
 export function rattleBinary(): string | null {
   const p = process.env.RATTLECRAWL_EXTRACTOR;
-  return p && existsSync(p) ? p : null;
+  if (p === "none") return null;
+  if (p) return existsSync(p) ? p : null;
+  return existsSync(BUNDLED) ? BUNDLED : null;
 }
 
 export function runBinary(bin: string, html: Uint8Array, base: string, mainOnly: boolean, timeoutMs = 10_000): Promise<Uint8Array> {

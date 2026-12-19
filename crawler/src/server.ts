@@ -19,7 +19,7 @@ import { mapSite } from "./map.js";
 import { buildMcpServer, VERSION } from "./mcp.js";
 import { extractFromUrls, research } from "./research.js";
 import { scrape, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
-import { search } from "./search.js";
+import { search, searchImages } from "./search.js";
 
 const MAX_BODY = 5 * 1024 * 1024;
 
@@ -268,13 +268,26 @@ async function routeApi(req: IncomingMessage, res: ServerResponse, url: URL, pat
     chargeCurrent(1);
     send(res, 200, { success: true, links: await mapSite(requireString(body, "url"), body) });
   } else if (method === "POST" && p === "/search") {
-    const data = await search(requireString(body, "query"), {
+    const query = requireString(body, "query");
+    const opts = {
       limit: body.limit as number | undefined,
       lang: body.lang as string | undefined,
       country: body.country as string | undefined,
       scrapeOptions: body.scrapeOptions as ScrapeOptions | undefined,
-    });
-    send(res, 200, { success: true, data });
+    };
+    // Firecrawl v2: sources selects result groups and data becomes { web, images }.
+    const sources = Array.isArray(body.sources) ? (body.sources as unknown[]).map((x) => (typeof x === "string" ? x : (x as { type?: string })?.type)) : null;
+    if (!sources) {
+      send(res, 200, { success: true, data: await search(query, opts) });
+    } else {
+      const unknown = sources.filter((x) => x !== "web" && x !== "images");
+      if (unknown.length) throw new HttpError(400, `unsupported sources: ${unknown.join(", ")} (rattlecrawl has web and images)`);
+      const [web, images] = await Promise.all([
+        sources.includes("web") ? search(query, opts) : undefined,
+        sources.includes("images") ? searchImages(query, opts) : undefined,
+      ]);
+      send(res, 200, { success: true, data: { ...(web ? { web } : {}), ...(images ? { images } : {}) } });
+    }
   } else if (method === "POST" && p === "/extract") {
     const urls = body.urls;
     if (!Array.isArray(urls) || !urls.length) throw new HttpError(400, '"urls" must be a non-empty array');

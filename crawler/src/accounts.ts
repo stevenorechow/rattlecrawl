@@ -161,6 +161,8 @@ export function charge(name: string | undefined, credits: number, request = fals
   e.credits += credits;
   if (request) e.requests++;
   dirty = true;
+  const st = meter.getStore();
+  if (st?.used && st.name === name) st.used.credits += credits;
 }
 
 export function remainingCredits(k: KeyRecord): number | null {
@@ -185,7 +187,19 @@ export function creditUsage(k: KeyRecord) {
 
 // The key a piece of work is charged to. Set around each API request; jobs a
 // request starts inherit it.
-export const meter = new AsyncLocalStorage<{ name: string }>();
+// `used`, when present, counts the credits charged while one call runs (an MCP
+// tool call), so the call can report its own cost.
+export const meter = new AsyncLocalStorage<{ name: string; used?: { credits: number } }>();
+
+/** Runs `fn` and reports the credits it charged and what the key has left, or null outside a metered request. */
+export async function metered<T>(fn: () => Promise<T>): Promise<{ result: T; credits: { used: number; remaining: number | null } | null }> {
+  const outer = meter.getStore();
+  if (!outer) return { result: await fn(), credits: null };
+  const used = { credits: 0 };
+  const result = await meter.run({ name: outer.name, used }, fn);
+  const k = loadKeys().find((x) => x.name === outer.name);
+  return { result, credits: { used: used.credits, remaining: k ? remainingCredits(k) : null } };
+}
 
 export class CreditsExhausted extends Error {
   readonly code = "NO_CREDITS";

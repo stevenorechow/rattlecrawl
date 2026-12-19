@@ -5,6 +5,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { metered } from "./accounts.js";
 import { extractBrand } from "./brand.js";
 import { crawl } from "./crawl.js";
 import { engineInfo } from "./engine.js";
@@ -15,7 +16,7 @@ import { extractFromUrls, research } from "./research.js";
 import { generateLlmsTxt } from "./llmstxt.js";
 import { listProfiles } from "./profiles.js";
 import { scrape, type Format, type ScrapeDocument, type ScrapeOptions } from "./scrape.js";
-import { search } from "./search.js";
+import { search, searchImages } from "./search.js";
 import { summarize } from "./llm.js";
 
 export const VERSION = "0.1.0";
@@ -49,8 +50,26 @@ function compact(doc: ScrapeDocument) {
   return { ...doc, metadata: { ...doc.metadata } };
 }
 
+// Every tool result ends with the credits the call charged and what is left
+// this month, as text the model sees and in _meta for clients.
+function reportCredits(server: McpServer): void {
+  const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  (server as unknown as { registerTool: unknown }).registerTool = (name: string, config: unknown, handler: (...a: unknown[]) => Promise<ToolResult>) =>
+    register(name, config, async (...args: unknown[]) => {
+      const { result, credits } = await metered(() => handler(...args));
+      if (!credits) return result;
+      // ChatGPT's search and fetch tools have a fixed result shape; the cost goes in _meta only.
+      if (name === "search" || name === "fetch") return { ...result, _meta: { ...result._meta, "rattlecrawl/credits": credits } };
+      const note = `Credits: ${credits.used} used by this call${credits.remaining !== null ? `, ${credits.remaining} left this month` : ""}.`;
+      return { ...result, content: [...(result.content ?? []), { type: "text" as const, text: note }], _meta: { ...result._meta, "rattlecrawl/credits": credits } };
+    });
+}
+
+type ToolResult = { content?: { type: "text"; text: string }[]; _meta?: Record<string, unknown>; [k: string]: unknown };
+
 export function buildMcpServer(): McpServer {
   const server = new McpServer({ name: "rattlecrawl", version: VERSION });
+  reportCredits(server);
 
   server.registerTool(
     "search",
@@ -276,12 +295,20 @@ export function buildMcpServer(): McpServer {
     "rattlecrawl_search",
     {
       title: "Search and scrape",
-      description: "Web search; with scrape=true each result's page is also returned as Markdown.",
-      inputSchema: { query: z.string(), limit: z.number().int().min(1).max(20).optional(), scrape: z.boolean().optional() },
+      description:
+        "Web search; with scrape=true each result's page is also returned as Markdown. " +
+        'type "images" searches for images instead and returns image file URLs with their pages.',
+      inputSchema: {
+        query: z.string(),
+        limit: z.number().int().min(1).max(20).optional(),
+        scrape: z.boolean().optional(),
+        type: z.enum(["web", "images"]).optional(),
+      },
       annotations: readOnly,
     },
     async (a) => {
       try {
+        if (a.type === "images") return text(await searchImages(a.query, { limit: a.limit }));
         return text(await search(a.query, { limit: a.limit, scrapeOptions: a.scrape ? { formats: ["markdown"] } : undefined }));
       } catch (e) {
         return failure(e);

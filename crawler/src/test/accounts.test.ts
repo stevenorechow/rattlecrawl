@@ -29,6 +29,7 @@ before(async () => {
   keys.slow = addKey("slow", 2);
   keys.free = addKey("free");
   keys.two = addKey("two", undefined, 2);
+  keys.meter = addKey("meter", undefined, 10);
   site = createServer((req, res) => res.writeHead(200, { "content-type": "text/html" }).end(`<main><h1>Page ${req.url}</h1></main>`));
   await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
@@ -51,6 +52,17 @@ async function call(key: string | null, method: string, path: string, body?: unk
   });
   return { status: r.status, retryAfter: r.headers.get("retry-after"), body: (await r.json()) as Record<string, any> };
 }
+
+test("each MCP tool result reports the credits it used and what is left", async () => {
+  const r = await fetch(`${apiBase}/mcp`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${keys.meter}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "rattlecrawl_scrape", arguments: { url: base + "/m", render: "never" } } }),
+  });
+  const body = await r.text();
+  assert.match(body, /Credits: 1 used by this call, 9 left this month\./);
+  assert.match(body, /"rattlecrawl\/credits":\{"used":1,"remaining":9\}/);
+});
 
 test("the keys file holds hashes, not keys", () => {
   const file = readFileSync(process.env.RATTLECRAWL_KEYS_FILE!, "utf8");

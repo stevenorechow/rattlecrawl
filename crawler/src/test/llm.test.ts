@@ -78,6 +78,20 @@ before(async () => {
         JSON.stringify({ web: { results: [{ url: `${base}/widgets`, title: "Widgets", description: "All about <strong>widgets</strong>" }] } }),
       );
     }
+    if (u.pathname === "/brave-images") {
+      const ok = req.headers["x-subscription-token"] === "brave-test";
+      return void res.writeHead(ok ? 200 : 401, { "content-type": "application/json" }).end(
+        JSON.stringify({ results: [
+          { title: "A widget", url: `${base}/widgets`, properties: { url: "https://img.example/w.jpg", width: 800, height: 600 }, thumbnail: { src: "https://img.example/t.jpg" } },
+          { title: "Bad", url: "javascript:alert(1)", properties: { url: "https://img.example/x.jpg" } },
+        ] }),
+      );
+    }
+    if (u.pathname === "/search" && u.searchParams.get("categories") === "images") {
+      return void res.writeHead(200, { "content-type": "application/json" }).end(
+        JSON.stringify({ results: [{ title: "Gadget photo", url: `${base}/gadgets`, img_src: "https://img.example/g.png", resolution: "640x480" }] }),
+      );
+    }
     if (u.pathname === "/search") {
       const q = u.searchParams.get("q");
       return void res.writeHead(200, { "content-type": "application/json" }).end(
@@ -172,6 +186,23 @@ test("Brave search sends the key and strips markup from descriptions", async () 
   } finally {
     delete process.env.BRAVE_API_KEY;
     delete process.env.RATTLECRAWL_BRAVE_URL;
+  }
+});
+
+test("image search returns image files with their pages, from Brave and SearXNG", async () => {
+  const { searchImages } = await import("../search.js");
+  assert.deepEqual(await searchImages("gadgets"), [
+    { title: "Gadget photo", imageUrl: "https://img.example/g.png", url: `${base}/gadgets`, imageWidth: 640, imageHeight: 480, thumbnailUrl: undefined, position: 1 },
+  ]);
+  process.env.BRAVE_API_KEY = "brave-test";
+  process.env.RATTLECRAWL_BRAVE_IMAGES_URL = base + "/brave-images";
+  try {
+    const r = await searchImages("widgets");
+    assert.equal(r.length, 1, "results without an http(s) page are dropped");
+    assert.deepEqual(r[0], { title: "A widget", imageUrl: "https://img.example/w.jpg", url: `${base}/widgets`, imageWidth: 800, imageHeight: 600, thumbnailUrl: "https://img.example/t.jpg", position: 1 });
+  } finally {
+    delete process.env.BRAVE_API_KEY;
+    delete process.env.RATTLECRAWL_BRAVE_IMAGES_URL;
   }
 });
 
