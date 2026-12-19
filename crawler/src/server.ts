@@ -3,6 +3,7 @@
 // If RATTLECRAWL_API_KEY is set, every route except /health needs
 // `Authorization: Bearer <key>`.
 
+import { handleOAuth, keyForToken, wwwAuthenticate } from "./oauth.js";
 import { generateLlmsTxt } from "./llmstxt.js";
 import { authRequired, charge, chargeCurrent, creditUsage, identify, meter, rateLimit, remainingCredits, type KeyRecord } from "./accounts.js";
 import { checkProfileName, deleteProfile, listProfiles } from "./profiles.js";
@@ -65,7 +66,7 @@ function statusFor(e: unknown): number {
 // undefined when keys are configured but this one is missing or wrong.
 function caller(presented: string): KeyRecord | null | undefined {
   if (!authRequired()) return null;
-  return identify(presented) ?? undefined;
+  return identify(presented) ?? keyForToken(presented) ?? undefined;
 }
 
 // Rate limit and credit checks. Returns false after sending the refusal.
@@ -181,12 +182,15 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     send(res, 200, { ok: true, name: "rattlecrawl", version: VERSION, engine: (await engineInfo()).active });
     return;
   }
-  // ChatGPT connectors offer only OAuth or no authentication, so the MCP
-  // endpoint also accepts the key as a path segment: /mcp/<key>.
+  if ((path.startsWith("/.well-known/") || path.startsWith("/oauth/")) && (await handleOAuth(req, res, path))) return;
+  // OAuth (above) is the standard way for Claude and ChatGPT connectors to
+  // sign in. The MCP endpoint also accepts the key as a path segment,
+  // /mcp/<key>, for clients that can do neither OAuth nor headers.
   const keyed = /^\/mcp\/([^/]+)$/.exec(path);
   const presented = keyed ? decodeURIComponent(keyed[1]) : (/^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? "")?.[1] ?? "");
   const k = caller(presented);
   if (k === undefined || (keyed && !authRequired())) {
+    if (path === "/mcp") res.setHeader("www-authenticate", wwwAuthenticate(req));
     send(res, 401, { success: false, error: "missing or wrong API key" });
     return;
   }
