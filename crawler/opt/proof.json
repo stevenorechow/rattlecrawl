@@ -31,5 +31,5 @@
   ],
   "axioms": "none: no foreign code, so no NAME.verdict.axioms file",
   "trusted": "AnTT, the front end, the machine model, the rattle executable and Bazel; see rattle/docs/THREAT_MODEL.md",
-  "guarded": "Facts that hold across calls are checked at run time rather than proved, so a failure would change the output instead of crashing: nesting counters stay below usize::MAX and are not taken below 0 (inc and dec in state.rt), stack indexes from find_frame and a frame's parent are below MAX_DEPTH, table indexes are within the table list, and the output is not empty when an image's alt text is written. The differential test shows the output unchanged."
+  "guarded": "Facts that hold across calls are checked at run time rather than proved, so a failure would change the output instead of crashing: nesting counters stay below usize::MAX and are not taken below 0 (inc and dec in state.rt), stack indexes from find_frame and a frame's parent are below MAX_DEPTH, table indexes are within the table list, and the output is not empty when an image's alt text is written. No tested input makes a check fail: the targeted cases (crawler/src/bench/targeted.ts) also pass on the previous binary, where these paths were unguarded and a failure would have aborted."
 }

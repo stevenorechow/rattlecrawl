@@ -13,12 +13,12 @@ Status: **morning report**. Last update: 2026-12-19 14:25 UTC. Everything below 
     - That the output is right. The differential test checks that: the proved binary's output is byte-identical to the TypeScript extractor's on 4,056 distinct inputs (the 10 real pages and 18 hostile cases, each in both modes, plus 4,000 random documents of 20–420 fragments), and on 560 targeted cases (link resolution, numbered lists, boilerplate classes, nesting past the 512-element limit). It never crashed.
     - Running out of memory or stack. `#[total]` does not cover it; Rattle's threat model says any program may abort then.
     - The 57-line CLI wrapper that reads stdin and writes stdout. It is in Rattle's Rust dialect, which proves memory safety but not totality.
-    - Some facts that hold across calls are checked at run time rather than proved, such as "a nesting count is never taken below zero" and "a table's index is within the table list". If one ever failed, the output would change; the process would not crash. The differential test shows they never fail.
+    - Some facts that hold across calls are checked at run time rather than proved, such as "a nesting count is never taken below zero" and "a table's index is within the table list". If one ever failed, the output would change; the process would not crash. No tested input makes one fail: the 560 targeted cases (`npm run targeted`) also pass on the previous binary, where those paths were unguarded and a failure would have aborted.
   - **Speed:** the proved binary (O3) is about as fast as the TypeScript extractor, even though each call starts a new process. It is faster on large pages (7.5 ms against 12.9 ms on MDN) and slower on small ones. Making it total did not slow it down.
   - The compiler caught one real bug in the port before any test ran: a function that used another function's variables.
 - **The selling point is real, and now it is ours.**
   - "Memory-safe" alone barely separates us from Webclaw, which is written in Rust.
-  - "Proved never to crash or hang on any input" does. No Rust or TypeScript scraper can make that claim, because neither language can prove it. It is true of this extractor today, with the limits above.
+  - "Proved never to crash or hang on any input" does. Neither Firecrawl nor Webclaw makes that claim, and neither Rust's nor TypeScript's compiler checks it. Rust has third-party verifiers (Kani, Verus, Creusot) that could prove a parser panic-free, so a competitor could match it with real effort; whether any scraper has, I have not checked. It is true of this extractor today, with the limits above.
   - Buyers of scraping APIs still choose mostly on anti-bot handling, proxies, JavaScript rendering, price and reliability. Rattlecrawl has nothing special on any of those.
 - **Domain:** see [Domain recommendation](#domain-recommendation) at the end.
 
@@ -30,15 +30,15 @@ Status: **morning report**. Last update: 2026-12-19 14:25 UTC. Everything below 
 |---|---|---|---|
 | TypeScript extractor (`crawler/src/extract/convert.ts`) | yes | yes | yes: 10 real pages vs Firecrawl, plus generated hostile inputs (no crash) |
 | Scrape: fetch, redirects, charset, size cap, metadata, links, images | yes | yes | yes (localhost) |
-| Browser rendering (Playwright): automatic for JavaScript-built pages, screenshots, actions | yes | yes | rendering and screenshots tested (localhost); actions are untested |
+| Browser rendering (Playwright): automatic for JavaScript-built pages, screenshots, actions | yes | yes | yes (localhost): rendering, screenshots, and wait, click, write, scroll, screenshot and JavaScript actions |
 | Crawl: same site, robots.txt, sitemaps, depth, limit, include/exclude, concurrency | yes | yes | yes (localhost) |
 | Map: sitemaps, sitemap indexes, gzip, page links, search filter | yes | yes | yes (localhost; gzip and indexes untested) |
-| Batch scrape, crawl jobs with status and cancel | yes | yes | crawl jobs tested; batch untested |
-| Change tracking, with a line diff | yes | yes | partly: the test reports "new" but never "same" or "changed" |
-| Brand extraction: name, logo, colours, fonts, socials | yes | yes | no |
+| Batch scrape, crawl jobs with status and cancel | yes | yes | yes (localhost): crawl jobs, and a batch of four URLs including a 404 |
+| Change tracking, with a line diff | yes | yes | yes (localhost): "new", then "same", then "changed" with a diff after an edit |
+| Brand extraction: name, logo, colours, fonts, socials | yes | yes | yes (one localhost page) |
 | Search: Brave, SearXNG, DuckDuckGo HTML | yes | yes | DuckDuckGo result parsing only; no live provider call |
 | LLM extract, summary, research (Claude API, `claude-opus-5-5`) | yes | yes | no: there is no API key in this environment |
-| REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, map, crawl and auth tested |
+| REST API: `/v1` (and `/v2`) scrape, batch, crawl, map, search, extract, research, brand, engine | yes | yes | scrape, batch, map, crawl, brand and auth tested |
 | MCP over Streamable HTTP (`/mcp`, or `/mcp/<key>` for ChatGPT) | yes | yes | yes: tools listed and called with the official MCP client |
 | MCP over stdio (`rattlecrawl mcp`) | yes | yes | yes: tools listed and called |
 | Rattle extractor (`extract/`: a 2,150-line converter in plain Rattle and a 57-line CLI) | yes | **proved**: memory safety for the whole binary; the converter also total | yes: byte-identical to TypeScript on 4,112 runs of random and real inputs and 560 targeted cases, no crashes; the product's 22 tests pass with it as the engine |
@@ -66,7 +66,7 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 | wikipedia | 175 | 46.3 | 0.979 | 4.0 | 4.9 |
 
 - **Timing noise:** these are one run of the shipped binary. Repeated runs of an earlier build moved single pages by up to 60% (MDN's TypeScript time went from 15.4 to 24.2 ms), so read small differences as ties.
-- **Throughput:** TypeScript runs at 31–39 MB/s across runs. Rattle's per-call cost is about 2.5 ms of process start plus conversion, so small pages are slower and large ones faster.
+- **Throughput:** TypeScript runs at 31–45 MB/s across runs. Rattle's per-call cost is about 2.5 ms of process start plus conversion, so small pages are slower and large ones faster.
 - **Webclaw** was not compared quantitatively: its batch output was too large to return through its MCP tool, and it is not on crates.io.
 - **Webclaw spot check (arxiv):** Webclaw's Markdown kept arXiv's boilerplate, such as the "Bibliographic Tools", "Demos" and arXivLabs toggles and the BibSonomy and Reddit buttons. Ours and Firecrawl's drop it. That is one page and a qualitative judgement, not a measurement.
 
@@ -114,16 +114,16 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
 | Main-content extraction | yes | yes | yes, tested (F1 0.98 vs Firecrawl) |
 | JavaScript rendering | yes | yes | yes, tested (Playwright, automatic) |
 | Screenshots | yes | partial | yes, tested |
-| Page actions: click, type, scroll, wait, JavaScript | yes | no | written, untested |
+| Page actions: click, type, scroll, wait, JavaScript | yes | no | tested on localhost |
 | Crawl with robots.txt and sitemaps | yes | yes | yes, tested |
 | Map | yes | yes | yes, tested |
-| Batch scrape | yes | yes | written, untested |
+| Batch scrape | yes | yes | tested on localhost |
 | Search | yes (own index and partners) | yes | written; needs a Brave key or a SearXNG instance for reliable results |
 | LLM JSON extraction with a schema | yes | yes | written, untested (needs an Anthropic key) |
 | Summaries | yes | yes | written, untested |
 | Deep research | yes | yes | written, untested |
-| Change tracking | yes | no | written, partly tested |
-| Brand extraction | yes | yes | written, untested |
+| Change tracking | yes | no | tested on localhost |
+| Brand extraction | yes | yes | tested on one localhost page |
 | PDF documents | yes | partial | yes, tested (text through pdf.js; no OCR, tables or layout) |
 | Office documents (Word, Excel, PowerPoint) | yes | partial | **no**: returns `UNSUPPORTED_CONTENT` |
 | Anti-bot handling, residential proxies, CAPTCHA | yes | partial | **no** |
@@ -161,10 +161,11 @@ The two engines give identical output, so the F1 column holds for both. TypeScri
   - What remains is product and market risk, not proof risk.
 - **Against:**
   - The market risk is unchanged. The product is a capable self-hosted Firecrawl alternative, but Firecrawl and Webclaw win on what scraping buyers choose by: anti-bot handling, proxies, hosting and reliability.
+  - The guards trade one failure for another. Before, an abort fell back to TypeScript and gave correct output. Now, if a guarded fact were ever false, the output would differ silently. What the proof adds is that no unguarded path remains.
   - Totality is a strong engineering property, but buyers may not pay for it: the TypeScript extractor already falls back gracefully, and a crash in a scraper costs one page, not a breach.
 - **For:**
   - Neither Firecrawl nor Webclaw can show a machine-checked proof for its parser. Whether any other scraper can, I have not checked.
-  - The claim buyers can understand, *proved never to crash or hang on untrusted HTML*, is now true. It suits AI-agent builders and security-conscious teams who feed scraped pages to models, and it is hard to copy: a competitor would need to rewrite its parser in a proof-carrying language.
+  - The claim buyers can understand, *proved never to crash or hang on untrusted HTML*, is now true. It suits AI-agent builders and security-conscious teams who feed scraped pages to models, and it takes real work to copy: a Rust competitor would need to verify its parser with a tool such as Kani or Verus.
 - **Name risk** (low confidence): "Rattle" is Anthropic's product name. A product named after it could be read as affiliated, or draw a trademark complaint. Check before you spend on branding.
 - **If you go ahead, in order:**
   1. Run the scraper against real sites from a normal machine, and test the ChatGPT connector.

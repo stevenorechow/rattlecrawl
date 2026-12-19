@@ -126,7 +126,19 @@ export async function render(input: string, opts: RenderOptions = {}): Promise<R
           break;
         }
         case "executeJavascript":
-          actionResults.push(await page.evaluate(a.script));
+          // A script may be an expression ("document.title") or statements with a return ("return n * 2"), as
+          // Firecrawl's clients send both. Try it as an expression first, then as an async function body.
+          actionResults.push(
+            await page.evaluate(async (src: string) => {
+              let run: () => unknown;
+              try {
+                run = new Function(`return (${src}\n);`) as () => unknown;
+              } catch {
+                run = new Function(`return (async () => {\n${src}\n})();`) as () => unknown;
+              }
+              return await run();
+            }, a.script),
+          );
           break;
       }
     }
