@@ -4,7 +4,7 @@
 import { detectBlock, type BlockInfo } from "./block.js";
 import { extractBrand, type Brand } from "./brand.js";
 import { trackChange, type ChangeResult } from "./changes.js";
-import { FetchError, fetchUrl } from "./fetch.js";
+import { FetchError, fetchUrl, proxyMode, type Via } from "./fetch.js";
 import { toMarkdown, type Engine } from "./extract.js";
 import { extractJson, summarize } from "./llm.js";
 import { extractImages, extractLinks, extractMeta } from "./meta.js";
@@ -13,7 +13,7 @@ import { cacheGet, cacheKey, cachePut } from "./cache.js";
 import { extractEmails, extractPhoneNumbers, filterTags, parseWithRules, removeBase64Images, type ParseRules } from "./extras.js";
 import { officeKind, officeToMarkdown } from "./office.js";
 import { checkProfileName, loadProfile, saveProfile, type ProfileOption } from "./profiles.js";
-import { browserInstalled, render, renderAvailable, type Action, type BrandStyles, type NetworkCapture } from "./render.js";
+import { browserInstalled, fullBrowserEnabled, render, renderAvailable, type Action, type BrandStyles, type NetworkCapture } from "./render.js";
 import { captionsToText, enrichPage, pickCaptions, restoreTitle, type ProductInfo, type VideoInfo } from "./enrich.js";
 import { redditThread } from "./sites.js";
 
@@ -76,7 +76,9 @@ export interface ScrapeMetadata {
   /** Set when the site served a bot check or block page instead of the content. */
   blocked?: BlockInfo;
   /** How the page was finally obtained when the first try was blocked. */
-  unblockedBy?: "browser";
+  unblockedBy?: "browser" | "full-browser";
+  /** With RATTLECRAWL_PROXY_MODE=fallback: whether the page came directly or through the proxy. */
+  route?: Via;
   cacheState?: "hit" | "miss";
   cachedAt?: string;
   /** Set when the content came from the site's own data endpoint rather than its HTML; the extractor did not run. */
@@ -238,9 +240,13 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
   }
 
   let resHeaders: Record<string, string> = {};
-  const doRender = async (browserUserAgent = false, timeoutMs = opts.timeout) => {
+  // In fallback mode, the route the page is being asked for by: direct first.
+  let via: Via | undefined = proxyMode() === "fallback" ? "direct" : undefined;
+  const doRender = async (browserUserAgent = false, timeoutMs = opts.timeout, fullBrowser = false) => {
     const r = await render(url, {
       browserUserAgent,
+      via,
+      fullBrowser,
       waitFor: opts.waitFor,
       timeoutMs,
       screenshot: formats.has("screenshot") || formats.has("screenshot@fullPage"),
@@ -269,47 +275,103 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
     if (opts.actions?.length) actions = { screenshots: r.actionScreenshots, javascriptReturns: r.actionResults, scrapes: r.actionScrapes, pdfs: r.actionPdfs };
   };
 
-  if (wantsBrowser && opts.render !== "never") {
-    await doRender();
-  } else {
-    // With a browser available, plain HTTP gets half the time budget: some
-    // sites hold connections from non-browser clients open without answering,
-    // and the browser then gets the rest.
-    const budget = opts.timeout ?? 30_000;
-    const browserOk = opts.render !== "never" && (await browserInstalled());
-    const started = Date.now();
-    let res: Awaited<ReturnType<typeof fetchUrl>> | null = null;
-    try {
-      res = await fetchUrl(url, { timeoutMs: browserOk ? Math.max(5_000, Math.floor(budget / 2)) : budget, headers });
-    } catch (e) {
-      // Only a timeout: a refused connection or a DNS failure would fail in
-      // the browser too.
-      if (!(browserOk && e instanceof FetchError && e.code === "TIMEOUT" && (await renderAvailable()))) throw e;
-      warnings.push("plain HTTP timed out; retried in a browser");
-      await doRender(true, Math.max(5_000, budget - (Date.now() - started)));
-    }
-    if (res) {
-      html = res.text;
-      bytes = res.bytes;
-      resHeaders = res.headers;
-      finalUrl = res.url;
-      status = res.status;
-      contentType = res.contentType || "text/html";
-      truncated = res.truncated;
-      if (res.truncated) warnings.push("response truncated at 10 MB");
-    }
-  }
-
-  let blocked = /html/i.test(contentType) || /^\s*</.test(html.slice(0, 200)) ? detectBlock(status, resHeaders, html) : null;
+  // Assigned inside attempt(), so the type is asserted rather than narrowed.
+  let blocked = null as BlockInfo | null;
   let unblockedBy: ScrapeMetadata["unblockedBy"];
-  if (blocked && !rendered && opts.render !== "never" && (await renderAvailable())) {
+  // One try at the page by the current route: plain HTTP, then the headless
+  // browser if a bot check answered, then the full browser if that is on.
+  const attempt = async (): Promise<void> => {
+    html = "";
+    finalUrl = url;
+    status = 0;
+    contentType = "text/html";
+    rendered = false;
+    bytes = undefined;
+    truncated = false;
+    resHeaders = {};
+    unblockedBy = undefined;
+    if (wantsBrowser && opts.render !== "never") {
+      await doRender();
+    } else {
+      // With a browser available, plain HTTP gets half the time budget: some
+      // sites hold connections from non-browser clients open without answering,
+      // and the browser then gets the rest.
+      const budget = opts.timeout ?? 30_000;
+      const browserOk = opts.render !== "never" && (await browserInstalled());
+      const started = Date.now();
+      let res: Awaited<ReturnType<typeof fetchUrl>> | null = null;
+      try {
+        res = await fetchUrl(url, { timeoutMs: browserOk ? Math.max(5_000, Math.floor(budget / 2)) : budget, headers, via });
+      } catch (e) {
+        // Only a timeout: a refused connection or a DNS failure would fail in
+        // the browser too.
+        if (!(browserOk && e instanceof FetchError && e.code === "TIMEOUT" && (await renderAvailable()))) throw e;
+        warnings.push("plain HTTP timed out; retried in a browser");
+        await doRender(true, Math.max(5_000, budget - (Date.now() - started)));
+      }
+      if (res) {
+        html = res.text;
+        bytes = res.bytes;
+        resHeaders = res.headers;
+        finalUrl = res.url;
+        status = res.status;
+        contentType = res.contentType || "text/html";
+        truncated = res.truncated;
+        if (res.truncated) warnings.push("response truncated at 10 MB");
+      }
+    }
+
+    blocked = /html/i.test(contentType) || /^\s*</.test(html.slice(0, 200)) ? detectBlock(status, resHeaders, html) : null;
+    if (blocked && !rendered && opts.render !== "never" && (await renderAvailable())) {
+      try {
+        await doRender(true);
+        bytes = undefined;
+        blocked = detectBlock(status, {}, html);
+        if (!blocked) unblockedBy = "browser";
+      } catch (e) {
+        warnings.push(`browser retry after a bot check failed: ${(e as Error).message}`);
+      }
+    }
+    if (blocked && opts.render !== "never" && fullBrowserEnabled()) {
+      try {
+        await doRender(true, opts.timeout, true);
+        bytes = undefined;
+        blocked = detectBlock(status, {}, html);
+        if (!blocked) unblockedBy = "full-browser";
+      } catch (e) {
+        warnings.push(`full-browser retry after a bot check failed: ${(e as Error).message.split("\n")[0]}`);
+      }
+    }
+  };
+
+  if (via !== "direct") {
+    await attempt();
+  } else {
+    // Fallback mode: directly first. The proxy is used only when the direct
+    // try met a bot check, a rate limit, a timeout or a network failure. A
+    // plain refusal (401, 402, 403, 404) is the site's answer and stands.
+    let failure: unknown;
     try {
-      await doRender(true);
-      bytes = undefined;
-      blocked = detectBlock(status, {}, html);
-      if (!blocked) unblockedBy = "browser";
+      await attempt();
     } catch (e) {
-      warnings.push(`browser retry after a bot check failed: ${(e as Error).message}`);
+      if (e instanceof FetchError && e.code !== "TIMEOUT" && e.code !== "NETWORK") throw e;
+      failure = e;
+    }
+    if (failure || blocked || status === 429) {
+      const direct = { html, finalUrl, status, contentType, rendered, bytes, truncated, resHeaders, blocked, unblockedBy };
+      const nWarnings = warnings.length;
+      via = "proxy";
+      try {
+        await attempt();
+        warnings.push(`the direct request ${failure ? "failed" : direct.blocked ? `met a bot check (${direct.blocked.reason})` : "was rate limited (HTTP 429)"}; asked again through the proxy`);
+      } catch (e) {
+        if (failure) throw failure;
+        // The proxy could not do better: report the direct result.
+        ({ html, finalUrl, status, contentType, rendered, bytes, truncated, resHeaders, blocked, unblockedBy } = direct);
+        warnings.length = nWarnings;
+        warnings.push(`the retry through the proxy failed: ${(e as Error).message.split("\n")[0]}`);
+        via = "direct";
+      }
     }
   }
   if (blocked) warnings.push(`the site served a bot check instead of the page (${blocked.reason}); rattlecrawl does not solve CAPTCHAs`);
@@ -347,7 +409,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
     if (video?.captions.length && opts.transcript !== false) {
       const track = pickCaptions(video.captions, languages);
       try {
-        const r = await fetchUrl(track!.url + "&fmt=json3", { timeoutMs: 10_000, maxBytes: 4 * 1024 * 1024 });
+        const r = await fetchUrl(track!.url + "&fmt=json3", { timeoutMs: 10_000, maxBytes: 4 * 1024 * 1024, via });
         const text = r.status < 400 && r.text.trim() ? captionsToText(r.text) : "";
         if (text) {
           video = { ...video, transcript: text };
@@ -407,6 +469,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
       fallbackReason,
       ...(blocked ? { blocked } : {}),
       ...(unblockedBy ? { unblockedBy } : {}),
+      ...(via ? { route: via } : {}),
       ...(product || video || addedTitle ? { appended: [...(addedTitle ? ["title" as const] : []), ...(product ? ["product" as const] : []), ...(video ? ["video" as const] : []), ...(video?.transcript ? ["transcript" as const] : [])] } : {}),
     },
   };
@@ -444,7 +507,7 @@ async function scrapeLive(url: string, opts: ScrapeOptions, formats: Set<Format>
     // fail in the browser (Costco's crashed here) still has a good title.
     if (!brandStyles && opts.render !== "never" && (await browserInstalled()) && (await renderAvailable())) {
       try {
-        brandStyles = (await render(finalUrl, { brandStyles: true, timeoutMs: opts.timeout, headers, locale: languages[0] })).brandStyles;
+        brandStyles = (await render(finalUrl, { brandStyles: true, timeoutMs: opts.timeout, headers, locale: languages[0], via })).brandStyles;
         if (!brandStyles) warnings.push("brand colours from stylesheets only; the page's styles could not be read in the browser");
       } catch (e) {
         warnings.push(`brand colours from stylesheets only; the browser failed: ${(e as Error).message}`);

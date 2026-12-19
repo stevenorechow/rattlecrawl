@@ -28,18 +28,38 @@ const SITE: Record<string, string> = {
 interface Seen { method: string; target: string; auth: boolean }
 const seen: Seen[] = [];
 let site: Server;
+let behindProxy: Server;
 let proxy: Server;
+// What a visitor through the proxy gets for /gated; a direct visitor gets a bot check.
+const GATED = `<html><head><title>Gated</title></head><body><main><h1>Gated page</h1><p>${"Only the proxy gets this. ".repeat(12)}</p></main></body></html>`;
+const CHALLENGE = "<html><head><title>Just a moment...</title></head><body>Checking your browser</body></html>";
+// The proxy sends a tunnel for the site to this port instead, standing in for a different exit address.
+let sitePort = 0;
+let behindPort = 0;
 let base = "";
 let proxyUrl = "";
 
 before(async () => {
   site = createServer((req, res) => {
+    if (req.url === "/gated") {
+      res.writeHead(403, { "content-type": "text/html" });
+      res.end(CHALLENGE);
+      return;
+    }
     const body = SITE[req.url ?? ""];
     res.writeHead(body ? 200 : 404, { "content-type": "text/html" });
     res.end(body ?? "not found");
   });
   await new Promise<void>((r) => site.listen(0, "0.0.0.0", r));
-  base = `http://${hostIp}:${(site.address() as AddressInfo).port}`;
+  sitePort = (site.address() as AddressInfo).port;
+  base = `http://${hostIp}:${sitePort}`;
+  behindProxy = createServer((req, res) => {
+    const body = req.url === "/gated" ? GATED : SITE[req.url ?? ""];
+    res.writeHead(body ? 200 : 404, { "content-type": "text/html" });
+    res.end(body ?? "not found");
+  });
+  await new Promise<void>((r) => behindProxy.listen(0, "0.0.0.0", r));
+  behindPort = (behindProxy.address() as AddressInfo).port;
 
   proxy = createServer((req, res) => {
     // A request for an absolute http:// URL.
@@ -54,7 +74,7 @@ before(async () => {
     const headers: Record<string, string | string[] | undefined> = { ...req.headers, host: u.host };
     delete headers["proxy-authorization"];
     delete headers["proxy-connection"];
-    const up = httpRequest({ host: u.hostname, port: u.port, path: u.pathname + u.search, method: req.method, headers }, (r) => {
+    const up = httpRequest({ host: u.hostname, port: Number(u.port) === sitePort ? behindPort : u.port, path: u.pathname + u.search, method: req.method, headers }, (r) => {
       res.writeHead(r.statusCode ?? 502, r.headers);
       r.pipe(res);
     });
@@ -73,7 +93,7 @@ before(async () => {
       return;
     }
     const [host, port] = (req.url ?? "").split(":");
-    const up = netConnect(Number(port), host, () => {
+    const up = netConnect(Number(port) === sitePort ? behindPort : Number(port), host, () => {
       socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       up.write(head);
       up.pipe(socket);
@@ -88,23 +108,24 @@ before(async () => {
 
 after(() => {
   site.close();
+  behindProxy.close();
   proxy.close();
 });
 
-function runScrape(urls: string[]): Promise<{ markdown: string; rendered?: boolean; proxy?: string }[]> {
+function runScrape(urls: string[], extraEnv: Record<string, string> = {}): Promise<{ markdown: string; rendered?: boolean; route?: string; error?: string; warning?: string }[]> {
   const mod = fileURLToPath(new URL("../scrape.js", import.meta.url));
   const code = `const { scrape } = await import(${JSON.stringify(mod)});
     const out = [];
     for (const u of ${JSON.stringify(urls)}) {
       const d = await scrape(u, { formats: ["markdown"], timeout: 30000 });
-      out.push({ markdown: d.markdown ?? "", rendered: d.metadata.rendered, error: d.metadata.error });
+      out.push({ markdown: d.markdown ?? "", rendered: d.metadata.rendered, error: d.metadata.error, route: d.metadata.route, warning: d.warning });
     }
     console.log(JSON.stringify(out));
     process.exit(0);`;
   // Only RATTLECRAWL_PROXY: the machine's own proxy settings are left out.
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(https?_proxy|no_proxy|all_proxy)$/i.test(k)));
   return new Promise((resolve, reject) => {
-    execFile(process.execPath, ["--input-type=module", "-e", code], { env: { ...env, RATTLECRAWL_PROXY: proxyUrl, RATTLECRAWL_ALLOW_PRIVATE: "1" }, timeout: 90_000 }, (e, out, err) => {
+    execFile(process.execPath, ["--input-type=module", "-e", code], { env: { ...env, RATTLECRAWL_PROXY: proxyUrl, RATTLECRAWL_ALLOW_PRIVATE: "1", ...extraEnv }, timeout: 90_000 }, (e, out, err) => {
       if (e) reject(new Error(`${e.message}\n${err}`));
       else resolve(JSON.parse(out.trim().split("\n").pop() ?? "[]"));
     });
@@ -132,4 +153,51 @@ test("RATTLECRAWL_PROXY carries plain fetches and the browser, with its credenti
   assert.equal(spa.rendered, true);
   assert.match(spa.markdown, /Built by script/);
   assert.ok(seen.some((s) => s.auth && s.method === "GET" && s.target === `${base}/spa`), JSON.stringify(seen));
+});
+
+test("RATTLECRAWL_PROXY_MODE=fallback goes directly first and uses the proxy only after a block", async (t) => {
+  if (!hostIp) {
+    t.skip("no non-loopback address to serve the test site on");
+    return;
+  }
+  const fallback = { RATTLECRAWL_PROXY_MODE: "fallback" };
+  // A page that answers directly never touches the proxy.
+  let before = seen.length;
+  const [open] = await runScrape([`${base}/plain`], fallback);
+  assert.match(open.markdown, /Served through the proxy/);
+  assert.equal(open.route, "direct");
+  assert.equal(seen.length, before, JSON.stringify(seen.slice(before)));
+
+  // A page that answers the direct request with a bot check is asked for
+  // again through the proxy, with the credentials.
+  before = seen.length;
+  const [gated] = await runScrape([`${base}/gated`], fallback);
+  assert.match(gated.markdown, /Only the proxy gets this/);
+  assert.equal(gated.route, "proxy");
+  assert.equal(gated.error, undefined);
+  assert.match(gated.warning ?? "", /asked again through the proxy/);
+  assert.ok(seen.slice(before).some((s) => s.auth), JSON.stringify(seen.slice(before)));
+
+  // Without fallback mode the proxy carries everything, as before.
+  const [always] = await runScrape([`${base}/gated`]);
+  assert.match(always.markdown, /Only the proxy gets this/);
+  assert.equal(always.route, undefined);
+});
+
+test("a fetch that fails through the proxy says why without naming the proxy", async () => {
+  // The proxy refuses the tunnel (here, for a wrong password), as a provider
+  // that will not carry a host does.
+  const mod = fileURLToPath(new URL("../fetch.js", import.meta.url));
+  const code = `const f = await import(${JSON.stringify(mod)});
+    try { await f.fetchUrl(${JSON.stringify(base + "/plain")}, { retries: 0, timeoutMs: 10000 }); console.log("fetched"); }
+    catch (e) { console.log(e.code + " " + e.message); }
+    process.exit(0);`;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(https?_proxy|no_proxy|all_proxy)$/i.test(k)));
+  const bad = proxyUrl.replace(encodeURIComponent(PASS), "wrong-password");
+  const out = await new Promise<string>((resolve) =>
+    execFile(process.execPath, ["--input-type=module", "-e", code], { env: { ...env, RATTLECRAWL_PROXY: bad, RATTLECRAWL_ALLOW_PRIVATE: "1" }, timeout: 30_000 }, (_e, o) => resolve(o.trim())),
+  );
+  assert.match(out, /^NETWORK /);
+  assert.match(out, /407/);
+  assert.ok(!out.includes("wrong-password") && !out.includes(USER), out);
 });

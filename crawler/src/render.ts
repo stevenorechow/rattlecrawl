@@ -3,7 +3,7 @@
 // is an optional dependency: if it cannot be loaded, render() throws and
 // callers fall back to plain HTTP.
 
-import { checkTarget, normalizeUrl, USER_AGENT } from "./fetch.js";
+import { checkTarget, normalizeUrl, proxyMode, USER_AGENT, type Via } from "./fetch.js";
 import { detectBlock } from "./block.js";
 import type { StorageState } from "./profiles.js";
 
@@ -38,6 +38,10 @@ export interface RenderOptions {
   networkUrls?: string[];
   /** Measure the styles a brand is read from: button backgrounds, the header, link colours. */
   brandStyles?: boolean;
+  /** With RATTLECRAWL_PROXY_MODE=fallback: "proxy" sends this page's traffic through the proxy. Default direct. */
+  via?: Via;
+  /** Use the full browser with a window instead of the headless one (see fullBrowserEnabled). */
+  fullBrowser?: boolean;
 }
 
 /** Computed styles of the rendered page, as rgb()/rgba() strings. */
@@ -136,7 +140,9 @@ export interface RenderResult {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Browser = any;
-let browserPromise: Promise<Browser> | null = null;
+// Two browsers may run: the headless one, and the full browser with a window.
+type Kind = "headless" | "full";
+const browsers: Partial<Record<Kind, Promise<Browser>>> = {};
 
 // RATTLECRAWL_PROXY, split into the parts Playwright wants.
 function browserProxy(): { server: string; username?: string; password?: string } | null {
@@ -147,9 +153,22 @@ function browserProxy(): { server: string; username?: string; password?: string 
   return out;
 }
 
-async function browser(): Promise<Browser> {
-  if (!browserPromise) {
-    browserPromise = (async () => {
+/**
+ * Whether a page that the headless browser could not get past a bot check on
+ * is tried once more in the full browser, with a window. Some checks refuse
+ * the headless build only. Nothing about the browser is disguised: it is
+ * Chromium as shipped, and it still tells the page it is automated
+ * (navigator.webdriver is true). Off unless RATTLECRAWL_FULL_BROWSER=1,
+ * because it opens windows; on Linux it needs a display (Xvfb will do).
+ */
+export function fullBrowserEnabled(): boolean {
+  if (process.env.RATTLECRAWL_FULL_BROWSER !== "1") return false;
+  return process.platform !== "linux" || !!process.env.DISPLAY || !!process.env.WAYLAND_DISPLAY;
+}
+
+async function browser(kind: Kind = "headless"): Promise<Browser> {
+  if (!browsers[kind]) {
+    const started = (async () => {
       let pw: { chromium: { launch(o: object): Promise<Browser> } };
       try {
         pw = (await import("playwright" as string)) as typeof pw;
@@ -158,18 +177,24 @@ async function browser(): Promise<Browser> {
         pw = createRequire(import.meta.url)("playwright");
       }
       const exe = process.env.RATTLECRAWL_CHROMIUM;
-      const proxy = browserProxy();
-      return pw.chromium.launch({ ...(exe ? { executablePath: exe, args: ["--no-sandbox"] } : {}), ...(proxy ? { proxy } : {}) });
+      // In fallback mode the proxy is set per page (see render), not here.
+      const proxy = proxyMode() === "always" ? browserProxy() : null;
+      return pw.chromium.launch({
+        ...(exe ? { executablePath: exe, args: ["--no-sandbox"] } : kind === "full" ? { channel: "chromium" } : {}),
+        ...(kind === "full" ? { headless: false } : {}),
+        ...(proxy ? { proxy } : {}),
+      });
     })();
-    browserPromise.catch(() => (browserPromise = null));
+    browsers[kind] = started;
+    started.catch(() => delete browsers[kind]);
   }
-  return browserPromise;
+  return browsers[kind]!;
 }
 
 export async function closeBrowser(): Promise<void> {
-  if (browserPromise) {
-    const b = await browserPromise.catch(() => null);
-    browserPromise = null;
+  for (const kind of Object.keys(browsers) as Kind[]) {
+    const b = await browsers[kind]!.catch(() => null);
+    delete browsers[kind];
     await b?.close();
   }
 }
@@ -213,8 +238,10 @@ export function wrapScript(src: string): string {
 export async function render(input: string, opts: RenderOptions = {}): Promise<RenderResult> {
   const url = normalizeUrl(input);
   await checkTarget(url);
-  const b = await browser();
+  const b = await browser(opts.fullBrowser ? "full" : "headless");
+  const pageProxy = proxyMode() === "fallback" && opts.via === "proxy" ? browserProxy() : null;
   const context = await b.newContext({
+    ...(pageProxy ? { proxy: pageProxy } : {}),
     ...(opts.browserUserAgent ? {} : { userAgent: USER_AGENT }),
     viewport: opts.mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
     isMobile: !!opts.mobile,

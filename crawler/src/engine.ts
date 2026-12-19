@@ -52,5 +52,10 @@ export async function engineInfo(): Promise<EngineInfo> {
       proof = { mismatch: true, recorded, actual };
     }
   }
+  // A binary that cannot be started here (the wrong platform, say) is not the
+  // active engine: every page falls back to the TypeScript extractor.
+  if (selfTest.error) {
+    return { active: "typescript", binary: bin, selfTest, note: `The Rattle binary could not be run on this machine (${selfTest.error}), so the TypeScript extractor handles every page. The proof manifest is not shown because that binary is not in use.` };
+  }
   return { active: "rattle", binary: bin, proof, selfTest, note };
 }

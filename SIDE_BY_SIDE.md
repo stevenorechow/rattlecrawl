@@ -4,6 +4,7 @@ Measured on 2026-12-19 in this container. Short version:
 
 - **Fetching (live run, added after the sites were allowed):** rattlecrawl fetched **19 of 28** pages through its own fetcher, against Firecrawl's 26 and Webclaw's 22. It lost on bot protection: Cloudflare (LEGO, AP News), DataDome captchas (G2, Etsy), YouTube's rate limit, and two Best Buy timeouts. A later look showed the LEGO and AP News challenges could not have passed here: the browser had to load Cloudflare's challenge script from `challenges.cloudflare.com`, and this sandbox's proxy refused that host. One more failure, GitHub, was this sandbox's proxy, not GitHub. Rattlecrawl ran from a cloud data-centre address with no proxy, which is how a self-hosted install runs by default; Firecrawl and Webclaw run on their own infrastructure.
 - **Fetching through a proxy (added later the same day, on a different machine):** with `RATTLECRAWL_PROXY` set to a rotating proxy, rattlecrawl fetched **20 of 28**, on the first attempt and after the retry. That is still fewer than Firecrawl (26) and Webclaw (22). It gained GitHub and YouTube and lost Stripe. GitHub's gain is not due to the proxy (the earlier 403 was the cloud sandbox's gate), and Stripe was lost because the proxy provider refuses to carry stripe.com. On the 12 fresh hosts it fetched 9, one fewer than without the proxy, because the provider refuses GOV.UK too. Cloudflare, DataDome and Best Buy blocked it exactly as before. See "Rerun through a proxy" below.
+- **Fetching after two changes made in response (same day, same Mac):** **23 of 28**, first attempt and after the retry, which is more than Webclaw (22) and fewer than Firecrawl (26). On the 12 fresh hosts, 11. The changes are a retry in the full browser after a bot check, and using the proxy only after a block. A control run showed the proxy was not what helped: with no proxy at all the same Mac fetched 21 of 28. See "Direct first, full browser, then proxy" below. These numbers are from a home connection and a desktop, not a server.
 - **Extraction on a fresh held-out set** (12 new hosts, checklist frozen before any tool ran): rattlecrawl 66 of 69 facts, Firecrawl 65 of 69; boilerplate 12 against 11. Level. A fix found on that set (asides inside the main content) brings rattlecrawl to 69 of 69 with 13 boilerplate strings, but that is post-hoc.
 - **Extraction from the same HTML:** on a held-out set whose checklist was written by someone who never saw any tool's output, **rattlecrawl scored 64 of 71 facts and Firecrawl 67**, with 6 boilerplate strings against Firecrawl's 4. After one general fix, found on that set and described below, rattlecrawl scored 66. On the 9 pages Webclaw fetched, rattlecrawl and Webclaw tie at 51 of 54 once Webclaw's separately returned title is counted (49 without it).
 - **Extraction on the pages rattlecrawl fetched itself:** 52 of 54 facts on the 9 held-out pages, against Firecrawl's 51 on the same pages.
@@ -42,7 +43,7 @@ Run on 2026-12-19, after everything above, on a different machine. The numbers a
 
 - **Why a different machine:** the cloud sandbox used for the baselines refuses every direct outbound port except 80 and 443, and the proxy listens on another port, so nothing there could reach it.
 - **The machine:** a Mac (macOS 27.0, Apple silicon), Node 23.6, Playwright's Chromium 153, on a home internet connection.
-- **The extractor engine was TypeScript, not the proved Rattle binary.** The committed binary runs only on x86-64 Linux. Every page that reached extraction reports `engine: typescript` (the PDF says `none`, as before; pages that failed before extraction report nothing). The two engines gave byte-identical output in the differential test. One fault found: on this Mac `rattlecrawl engine` still prints `"active": "rattle"`, although its own self-test fails to start the binary; the per-result field is the one to trust.
+- **The extractor engine was TypeScript, not the proved Rattle binary.** The committed binary runs only on x86-64 Linux. Every page that reached extraction reports `engine: typescript` (the PDF says `none`, as before; pages that failed before extraction report nothing). The two engines gave byte-identical output in the differential test. One fault found: on this Mac `rattlecrawl engine` still prints `"active": "rattle"`, although its own self-test fails to start the binary; the per-result field is the one to trust. (Fixed afterwards: the command now reports `typescript` when the binary cannot be started.)
 - **So three things changed at once:** the machine, its network and the proxy. A difference from the baseline cannot be put down to the proxy alone, and no run without the proxy was made on this machine to separate them. Only the two hosts the proxy refused (below) are certainly the proxy's doing.
 - **Proxy check first:** one request without the proxy and four through it, to an address-echo service. The proxy's exit addresses were not this machine's. Two plain fetches in one process left from the same exit; two browser renders left from two others. So three exits in four requests. Whether those exits are residential was not verified.
 - **No stealth was used:** rattlecrawl's own user agent, no fingerprint changes, no challenge solving.
@@ -82,6 +83,55 @@ For comparison, on the 28 pages Firecrawl fetched 26 and Webclaw 22; on the fres
 - The proxy dashboard's own figure was not available when this was written.
 
 Results: `crawler/bench/sbs/live/results-2026-12-19-proxy.json` and `crawler/bench/sbs/fresh/live-2026-12-19-proxy.json`. Extract, summarize and research were not run against the real API: no `ANTHROPIC_API_KEY` was set.
+
+### Direct first, full browser, then proxy
+
+Run later on 2026-12-19, on the same Mac as the proxy rerun, after its result. Two controls came first, then two changes to the product, then a rerun.
+
+**Control 1: the same Mac with no proxy fetched more than with it.** 21 of 28, and 10 of the 12 fresh hosts, in one attempt. Every page the proxy had fetched came back directly too, YouTube included, and Stripe and GOV.UK came back as well. So on a home connection the proxy added nothing and cost two pages. YouTube's failure in the cloud baseline was about the data-centre address.
+
+**Control 2: the remaining blocks depend on the browser build, not the address.** The 7 pages still blocked were loaded directly in three unmodified browsers:
+
+| Browser | LEGO, AP News, Britannica (Cloudflare) | Raspberry Pi forum (Cloudflare) | G2, Etsy (DataDome) | Best Buy |
+|---|---|---|---|---|
+| Playwright's headless shell (what rattlecrawl used) | blocked | blocked | blocked | protocol error |
+| Full Chromium, headless | blocked | blocked | blocked | protocol error |
+| Full Chromium with a window | **passed** | blocked | blocked | protocol error |
+
+In all three the browser reported `navigator.webdriver` as true. The windowed browser's user agent is Chromium's own, without the word "Headless".
+
+**The two changes** (both off by default; `crawler/README.md`, "Proxies" and "Bot checks"):
+
+- **`RATTLECRAWL_FULL_BROWSER=1`:** after a bot check that the headless browser did not pass, the page is tried once in full Chromium with a window. Nothing is spoofed: no fingerprint changes, no altered user agent, no challenge solving or clicking, and the browser still declares that it is automated.
+- **`RATTLECRAWL_PROXY_MODE=fallback`:** each page is asked for directly, and through the proxy only after a bot check, a rate limit, a timeout or a network failure. A plain refusal such as Allrecipes' 402 is not retried.
+
+Both are general mechanisms, but they were chosen after seeing these pages fail, so the 28-page result is no longer blind. The fresh set's result is closer to blind: its pages played no part except Britannica and the forum in control 2.
+
+**Rerun with both on:**
+
+| Set | Cloud, no proxy | Mac, proxy always | Mac, no proxy | Mac, both changes: first attempt | After one retry | Firecrawl | Webclaw |
+|---|---|---|---|---|---|---|---|
+| 28 pages | 19 | 20 | 21 | 23 | 23 | 26 | 22 |
+| 12 fresh hosts | 10 | 9 | 10 | 11 | 11 | 12 | not run |
+
+- **Gained over the no-proxy control:** LEGO, AP News and Britannica, all three directly, through the full browser. No page was gained through the proxy: it was tried on G2, Etsy, Best Buy and the forum and failed on each.
+- **Content of the gained pages:** LEGO 5 of 5 checks on the development checklist, gallery images included; AP News 5 of 6 held-out facts; Britannica 5 of 5.
+- **Fresh hosts:** 63 of 63 facts on the 11 pages fetched, with 10 boilerplate strings. Firecrawl's committed scores on the same 11 are 59 of 63 with 11. Over all 12, rattlecrawl 63 of 69 and Firecrawl 65.
+- **Still failing (5 of 28):**
+
+| Page | Cause |
+|---|---|
+| G2, Etsy | DataDome captcha, in every browser and through the proxy. Rattlecrawl does not solve captchas. |
+| Best Buy (2 pages) | No answer to any plain request from this address, `curl` and `robots.txt` included. Browser requests end in `net::ERR_HTTP2_PROTOCOL_ERROR`, directly and through the proxy. Whether Best Buy refuses this address or every such client was not determined. |
+| Allrecipes | HTTP 402. The publisher refuses automated access; respected. |
+
+  On the fresh hosts, the Raspberry Pi forum's Cloudflare check passed in no browser.
+- **Proxy traffic in fallback mode:** 92 KB of plain requests over all four runs, against 4.8 MB in always mode, plus the rendered retries of the four blocked pages (not measured).
+- **Cost in time:** a page that needs the full browser took 26 to 31 s. A page that stays blocked took about 100 s, because every step is tried. Pages that need neither were unaffected (0.1 to 5 s).
+
+**Does this hold off a home connection?** Partly tested. With every request sent through the proxy (`always` mode, so no page saw the Mac's own address) and the full browser on, LEGO, AP News, Britannica and YouTube were all fetched in one run. That is four pages on one proxy provider's exits, not a server deployment. Not tested: a Linux server with Xvfb, the Docker image's full-browser path, and running many windowed browsers at once.
+
+Results: `crawler/bench/sbs/live/results-2026-12-19-mac-fallback.json` and `crawler/bench/sbs/fresh/live-2026-12-19-mac-fallback.json`.
 
 ## Extraction results
 
@@ -173,6 +223,6 @@ The list came from the user's own testing of another tool. Each item is marked *
 
 ## What would change the result
 
-1. **Bot protection is the gap.** Rattlecrawl lost 6 of 28 pages to Cloudflare, DataDome, YouTube's rate limit and Best Buy. Two of those (LEGO, AP News) need `challenges.cloudflare.com` allowed in this sandbox before they say anything about rattlecrawl. G2 and Etsy are interactive DataDome captchas, which rattlecrawl will not solve. Running it through a residential proxy (`RATTLECRAWL_PROXY`) is the cheapest test of whether the rest closes; solving challenges is a larger project and an arms race. **That test has now run (see "Rerun through a proxy"): the proxy did not close the gap.** With it, on a different machine, YouTube was fetched and nothing else changed for the better: both Cloudflare challenges, both DataDome captchas and both Best Buy pages still failed, with `challenges.cloudflare.com` reachable through the proxy. The proxy provider also refused two hosts outright (stripe.com, www.gov.uk). A likely reason for the rest, not tested, is that these checks recognise an automated browser whatever address it comes from; rattlecrawl does not hide that.
+1. **Bot protection is the gap.** Rattlecrawl lost 6 of 28 pages to Cloudflare, DataDome, YouTube's rate limit and Best Buy. Two of those (LEGO, AP News) need `challenges.cloudflare.com` allowed in this sandbox before they say anything about rattlecrawl. G2 and Etsy are interactive DataDome captchas, which rattlecrawl will not solve. Running it through a residential proxy (`RATTLECRAWL_PROXY`) is the cheapest test of whether the rest closes; solving challenges is a larger project and an arms race. **That test has now run (see "Rerun through a proxy"): the proxy did not close the gap.** With it, on a different machine, YouTube was fetched and nothing else changed for the better: both Cloudflare challenges, both DataDome captchas and both Best Buy pages still failed, with `challenges.cloudflare.com` reachable through the proxy. The proxy provider also refused two hosts outright (stripe.com, www.gov.uk). A likely reason for the rest, not tested then, is that these checks recognise an automated browser whatever address it comes from; rattlecrawl does not hide that. **Tested since:** Cloudflare's check on three of four sites refuses the headless build and accepts full Chromium with a window, unmodified. With that retry rattlecrawl fetched 23 of 28. DataDome refuses every build.
 2. **Best Buy:** plain HTTP now gets half the time budget when a browser is installed, and a timeout is retried in the browser with the rest (tested against a local server that never answers non-browser clients). Live, Best Buy's page through the browser ended in a 502 from this sandbox's proxy after 32 s, so the change is not verified on Best Buy.
 3. A fresh held-out set, on hosts not yet used, so the title and brand fixes are measured on pages they were not found on.

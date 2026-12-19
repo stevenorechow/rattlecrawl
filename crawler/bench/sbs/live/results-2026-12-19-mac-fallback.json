@@ -1,0 +1,684 @@
+{
+ "_about": "28-page set from a Mac on 2026-12-19, in two configurations. macOS 27.0 (Apple silicon), Node 23.6.0, Playwright Chromium 153, home internet connection. Extractor engine: typescript (the committed Rattle binary is x86-64 Linux and cannot run here). No page text is stored here.",
+ "totals": {
+  "no_proxy_headless_only": "21/28 (one attempt)",
+  "direct_first_full_browser_then_proxy": {
+   "first_attempt": "23/28",
+   "after_retry": "23/28"
+  },
+  "earlier_runs": {
+   "no_proxy_cloud_sandbox": "19/28",
+   "proxy_always_same_mac": "20/28"
+  },
+  "firecrawl": "26/28",
+  "webclaw": "22/28"
+ },
+ "configurations": {
+  "no_proxy_headless_only": "RATTLECRAWL_PROXY unset; the control that separates the machine from the proxy",
+  "direct_first_full_browser_then_proxy": "RATTLECRAWL_PROXY_MODE=fallback RATTLECRAWL_FULL_BROWSER=1"
+ },
+ "proxy_traffic_fallback_runs": {
+  "plain_fetch_bytes_through_proxy": {
+   "read": 50566,
+   "written": 18577
+  },
+  "note": "Exact for requests Node made itself. Pages rendered through the proxy (only those whose direct tries were blocked) are not counted."
+ },
+ "no_proxy_headless_only": {
+  "dev/arxiv": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://arxiv.org/abs/1706.03762",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7417,
+   "ms": 677
+  },
+  "dev/bestbuy": {
+   "ok": false,
+   "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/site/shure-lightweight-sound-isolating-ear-bud-headphones-black/7705192.p?skuId=7705192",
+   "ms": 30575,
+   "cause": "no answer to plain requests from this address (curl included); the browser's request ended in net::ERR_HTTP2_PROTOCOL_ERROR, directly and through the proxy"
+  },
+  "dev/costco": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.costco.com/gaming-laptops.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 2019,
+   "ms": 753
+  },
+  "dev/g2": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: DataDome check",
+   "finalUrl": "https://www.g2.com/products/firecrawl/reviews",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "datadome",
+    "reason": "DataDome check"
+   },
+   "warnings": "the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+   "chars": 0,
+   "ms": 23222,
+   "cause": "DataDome captcha: headless browser, full browser and proxy all refused"
+  },
+  "dev/github": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://github.com/microsoft/playwright",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 11438,
+   "ms": 1076
+  },
+  "dev/hn": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://news.ycombinator.com/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 12805,
+   "ms": 757
+  },
+  "dev/lego": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "finalUrl": "https://www.lego.com/en-us/product/rayquaza-72168?age-gate=grown_up",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "cloudflare",
+    "reason": "Cloudflare challenge page"
+   },
+   "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+   "chars": 254,
+   "ms": 19549,
+   "cause": "Cloudflare challenge, not passed by the headless browser"
+  },
+  "dev/npr": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://text.npr.org/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 2354,
+   "ms": 666
+  },
+  "dev/pg": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.paulgraham.com/greatwork.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 67303,
+   "ms": 3246
+  },
+  "dev/pydocs": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.python.org/3/tutorial/classes.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 38675,
+   "ms": 660
+  },
+  "dev/react": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://react.dev/learn",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 16646,
+   "ms": 471
+  },
+  "dev/reddit": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.reddit.com/r/webscraping/comments/1127eb1/how_to_scrape_all_the_comments_and_replies_to/",
+   "engine": "typescript",
+   "rendered": true,
+   "chars": 5672,
+   "ms": 11544
+  },
+  "dev/stripe": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://stripe.com/en-ca",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 16295,
+   "ms": 5619
+  },
+  "dev/wiki": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://en.wikipedia.org/wiki/Web_scraping",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 45513,
+   "ms": 520
+  },
+  "dev/youtube": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+   "engine": "typescript",
+   "rendered": true,
+   "appended": [
+    "video"
+   ],
+   "warnings": "captions for en came back empty (HTTP 200)",
+   "chars": 11684,
+   "ms": 6286
+  },
+  "heldout/bbprod": {
+   "ok": false,
+   "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/site/apple-airpods-pro-2-white/6447382.p?skuId=6447382",
+   "ms": 30262,
+   "cause": "no answer to plain requests from this address (curl included); the browser's request ended in net::ERR_HTTP2_PROTOCOL_ERROR, directly and through the proxy"
+  },
+  "heldout/costcoprod": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.costco.com/p/-/kitchenaid-6-quart-bowl-lift-stand-mixer/4201020030",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 3261,
+   "ms": 121
+  },
+  "heldout/arxivpdf": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://arxiv.org/pdf/1706.03762",
+   "engine": "none",
+   "rendered": false,
+   "chars": 39791,
+   "ms": 675
+  },
+  "heldout/news": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "finalUrl": "https://apnews.com/article/ambler-access-road-alaska-trump-inupiaq-576396b002d65700b12a063b10569e90",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "cloudflare",
+    "reason": "Cloudflare challenge page"
+   },
+   "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+   "chars": 248,
+   "ms": 18280,
+   "cause": "Cloudflare challenge, not passed by the headless browser"
+  },
+  "heldout/blog": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://martinfowler.com/articles/microservices.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 50304,
+   "ms": 322
+  },
+  "heldout/mdn": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/flatMap",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 10470,
+   "ms": 573
+  },
+  "heldout/so": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://stackoverflow.com/questions/927358/how-do-i-undo-the-most-recent-local-commits-in-git",
+   "engine": "typescript",
+   "rendered": true,
+   "unblockedBy": "browser",
+   "appended": [
+    "title"
+   ],
+   "chars": 68851,
+   "ms": 4859
+  },
+  "heldout/recipe": {
+   "ok": false,
+   "status": 402,
+   "error": "HTTP 402",
+   "finalUrl": "https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 439,
+   "ms": 401,
+   "cause": "HTTP 402: the publisher refuses automated access; respected, and not retried through the proxy"
+  },
+  "heldout/shopify": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.allbirds.com/products/mens-wool-runner-nz-natural-black-blizzard",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 11358,
+   "ms": 741
+  },
+  "heldout/docsrs": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.rs/anyhow/latest/anyhow/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 5484,
+   "ms": 469
+  },
+  "heldout/wikiother": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://en.wikipedia.org/wiki/Marie_Curie",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 160072,
+   "ms": 177
+  },
+  "heldout/etsy": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: DataDome check",
+   "finalUrl": "https://www.etsy.com/listing/4487922784/handmade-pottery-mug-cermaic-tea-or",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "datadome",
+    "reason": "DataDome check"
+   },
+   "warnings": "the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+   "chars": 0,
+   "ms": 21900,
+   "cause": "DataDome captcha: headless browser, full browser and proxy all refused"
+  },
+  "heldout/recipe2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.bbcgoodfood.com/recipes/brilliant-banana-loaf",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 5627,
+   "ms": 1153
+  }
+ },
+ "direct_first_full_browser_then_proxy": {
+  "dev/arxiv": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://arxiv.org/abs/1706.03762",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 7417,
+   "ms": 727
+  },
+  "dev/bestbuy": {
+   "ok": false,
+   "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/site/shure-lightweight-sound-isolating-ear-bud-headphones-black/7705192.p?skuId=7705192",
+   "ms": 65370,
+   "cause": "no answer to plain requests from this address (curl included); the browser's request ended in net::ERR_HTTP2_PROTOCOL_ERROR, directly and through the proxy",
+   "retry": {
+    "ok": false,
+    "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/site/shure-lightweight-sound-isolating-ear-bud-headphones-black/7705192.p?skuId=7705192",
+    "ms": 62837
+   }
+  },
+  "dev/costco": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.costco.com/gaming-laptops.html",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 2019,
+   "ms": 941
+  },
+  "dev/g2": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: DataDome check",
+   "finalUrl": "https://www.g2.com/products/firecrawl/reviews",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "datadome",
+    "reason": "DataDome check"
+   },
+   "route": "proxy",
+   "warnings": "the direct request met a bot check (DataDome check); asked again through the proxy; the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+   "chars": 0,
+   "ms": 103877,
+   "cause": "DataDome captcha: headless browser, full browser and proxy all refused",
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: DataDome check",
+    "finalUrl": "https://www.g2.com/products/firecrawl/reviews",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "datadome",
+     "reason": "DataDome check"
+    },
+    "route": "proxy",
+    "warnings": "the direct request met a bot check (DataDome check); asked again through the proxy; the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+    "chars": 0,
+    "ms": 102762
+   }
+  },
+  "dev/github": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://github.com/microsoft/playwright",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 11438,
+   "ms": 1138
+  },
+  "dev/hn": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://news.ycombinator.com/",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 12780,
+   "ms": 781
+  },
+  "dev/lego": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.lego.com/en-us/product/rayquaza-72168?age-gate=grown_up&consent-modal=show",
+   "engine": "typescript",
+   "rendered": true,
+   "unblockedBy": "full-browser",
+   "route": "direct",
+   "appended": [
+    "product"
+   ],
+   "chars": 20182,
+   "ms": 26337
+  },
+  "dev/npr": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://text.npr.org/",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 2354,
+   "ms": 1951
+  },
+  "dev/pg": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.paulgraham.com/greatwork.html",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 67303,
+   "ms": 3201
+  },
+  "dev/pydocs": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.python.org/3/tutorial/classes.html",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 38675,
+   "ms": 720
+  },
+  "dev/react": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://react.dev/learn",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 16646,
+   "ms": 438
+  },
+  "dev/reddit": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.reddit.com/r/webscraping/comments/1127eb1/how_to_scrape_all_the_comments_and_replies_to/",
+   "engine": "typescript",
+   "rendered": true,
+   "route": "direct",
+   "chars": 5672,
+   "ms": 11333
+  },
+  "dev/stripe": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://stripe.com/en-ca",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 16295,
+   "ms": 4622
+  },
+  "dev/wiki": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://en.wikipedia.org/wiki/Web_scraping",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 45513,
+   "ms": 463
+  },
+  "dev/youtube": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+   "engine": "typescript",
+   "rendered": true,
+   "route": "direct",
+   "appended": [
+    "video"
+   ],
+   "warnings": "captions for en came back empty (HTTP 200)",
+   "chars": 11941,
+   "ms": 5498
+  },
+  "heldout/bbprod": {
+   "ok": false,
+   "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/site/apple-airpods-pro-2-white/6447382.p?skuId=6447382",
+   "ms": 61783,
+   "cause": "no answer to plain requests from this address (curl included); the browser's request ended in net::ERR_HTTP2_PROTOCOL_ERROR, directly and through the proxy",
+   "retry": {
+    "ok": false,
+    "error": "page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.bestbuy.com/site/apple-airpods-pro-2-white/6447382.p?skuId=6447382",
+    "ms": 62492
+   }
+  },
+  "heldout/costcoprod": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.costco.com/p/-/kitchenaid-6-quart-bowl-lift-stand-mixer/4201020030",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "appended": [
+    "product"
+   ],
+   "chars": 3261,
+   "ms": 143
+  },
+  "heldout/arxivpdf": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://arxiv.org/pdf/1706.03762",
+   "engine": "none",
+   "rendered": false,
+   "route": "direct",
+   "chars": 39791,
+   "ms": 531
+  },
+  "heldout/news": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://apnews.com/article/ambler-access-road-alaska-trump-inupiaq-576396b002d65700b12a063b10569e90",
+   "engine": "typescript",
+   "rendered": true,
+   "unblockedBy": "full-browser",
+   "route": "direct",
+   "appended": [
+    "title"
+   ],
+   "chars": 30793,
+   "ms": 31177
+  },
+  "heldout/blog": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://martinfowler.com/articles/microservices.html",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 50304,
+   "ms": 569
+  },
+  "heldout/mdn": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/flatMap",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 10470,
+   "ms": 397
+  },
+  "heldout/so": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://stackoverflow.com/questions/927358/how-do-i-undo-the-most-recent-local-commits-in-git",
+   "engine": "typescript",
+   "rendered": true,
+   "unblockedBy": "browser",
+   "route": "direct",
+   "appended": [
+    "title"
+   ],
+   "chars": 68851,
+   "ms": 4921
+  },
+  "heldout/recipe": {
+   "ok": false,
+   "status": 402,
+   "error": "HTTP 402",
+   "finalUrl": "https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 439,
+   "ms": 380,
+   "cause": "HTTP 402: the publisher refuses automated access; respected, and not retried through the proxy",
+   "retry": {
+    "ok": false,
+    "status": 402,
+    "error": "HTTP 402",
+    "finalUrl": "https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/",
+    "engine": "typescript",
+    "rendered": false,
+    "route": "direct",
+    "chars": 439,
+    "ms": 390
+   }
+  },
+  "heldout/shopify": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.allbirds.com/products/mens-wool-runner-nz-natural-black-blizzard",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "appended": [
+    "product"
+   ],
+   "chars": 11358,
+   "ms": 801
+  },
+  "heldout/docsrs": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.rs/anyhow/latest/anyhow/",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 5484,
+   "ms": 280
+  },
+  "heldout/wikiother": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://en.wikipedia.org/wiki/Marie_Curie",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 160072,
+   "ms": 235
+  },
+  "heldout/etsy": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: DataDome check",
+   "finalUrl": "https://www.etsy.com/listing/4487922784/handmade-pottery-mug-cermaic-tea-or",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "datadome",
+    "reason": "DataDome check"
+   },
+   "route": "proxy",
+   "warnings": "the direct request met a bot check (DataDome check); asked again through the proxy; the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+   "chars": 0,
+   "ms": 114814,
+   "cause": "DataDome captcha: headless browser, full browser and proxy all refused",
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: DataDome check",
+    "finalUrl": "https://www.etsy.com/listing/4487922784/handmade-pottery-mug-cermaic-tea-or",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "datadome",
+     "reason": "DataDome check"
+    },
+    "route": "proxy",
+    "warnings": "the direct request met a bot check (DataDome check); asked again through the proxy; the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+    "chars": 0,
+    "ms": 106473
+   }
+  },
+  "heldout/recipe2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.bbcgoodfood.com/recipes/brilliant-banana-loaf",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 5627,
+   "ms": 617
+  }
+ }
+}

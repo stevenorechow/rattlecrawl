@@ -11,18 +11,56 @@ import { retryAfterMs } from "./block.js";
 
 // Outbound proxy: RATTLECRAWL_PROXY (for example a residential proxy you
 // pay for), else the standard HTTPS_PROXY / HTTP_PROXY / NO_PROXY variables.
-let dispatcher: Dispatcher | null | undefined;
-function proxyDispatcher(): Dispatcher | null {
-  if (dispatcher === undefined) {
-    const own = process.env.RATTLECRAWL_PROXY;
+//
+// RATTLECRAWL_PROXY_MODE says when RATTLECRAWL_PROXY is used:
+//   always   (default) every request goes through it;
+//   fallback requests go out directly, and a page is asked for again through
+//            the proxy only after the direct request was blocked or failed.
+//            Paid proxies bill by traffic, and some refuse hosts outright.
+export type Via = "direct" | "proxy";
+export function proxyMode(): "none" | "always" | "fallback" {
+  if (!process.env.RATTLECRAWL_PROXY) return "none";
+  return process.env.RATTLECRAWL_PROXY_MODE === "fallback" ? "fallback" : "always";
+}
+
+let ownDispatcher: Dispatcher | undefined;
+let envDispatcher: Dispatcher | null | undefined;
+function proxyDispatcher(via?: Via): Dispatcher | null {
+  const mode = proxyMode();
+  if (mode === "always" || (mode === "fallback" && via === "proxy")) return (ownDispatcher ??= new ProxyAgent(process.env.RATTLECRAWL_PROXY!));
+  if (envDispatcher === undefined) {
     const env = process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy;
-    dispatcher = own ? new ProxyAgent(own) : env ? new EnvHttpProxyAgent() : null;
+    envDispatcher = env ? new EnvHttpProxyAgent() : null;
   }
-  return dispatcher;
+  return envDispatcher;
+}
+
+/** The innermost cause of a failed fetch, with the proxy's host, user, password and any address removed. */
+function failureDetail(err: Error): string {
+  let c: unknown = err;
+  let msg = "";
+  for (let i = 0; i < 6 && c instanceof Error; i++) {
+    if (c.message) msg = c.message;
+    c = c.cause;
+  }
+  if (!msg || msg === err.message) return "";
+  const own = process.env.RATTLECRAWL_PROXY;
+  if (own) {
+    try {
+      const u = new URL(own);
+      for (const part of [u.host, u.hostname, u.username, decodeURIComponent(u.username), u.password, decodeURIComponent(u.password)]) {
+        if (part.length > 2) msg = msg.split(part).join("[proxy]");
+      }
+    } catch {
+      return "";
+    }
+    msg = msg.replace(/\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b/g, "[address]");
+  }
+  return ` (${msg})`;
 }
 
 export function proxyInUse(): "own" | "environment" | "none" {
-  return process.env.RATTLECRAWL_PROXY ? "own" : proxyDispatcher() ? "environment" : "none";
+  return process.env.RATTLECRAWL_PROXY ? "own" : proxyDispatcher("direct") ? "environment" : "none";
 }
 
 const MAX_RETRY_WAIT_MS = Number(process.env.RATTLECRAWL_MAX_RETRY_WAIT_MS ?? 10_000);
@@ -44,6 +82,8 @@ export interface FetchOptions {
   method?: string;
   /** Retries after HTTP 429 or 503 (honouring Retry-After) and after a dropped connection. Default 2. */
   retries?: number;
+  /** With RATTLECRAWL_PROXY_MODE=fallback: "proxy" sends this request through the proxy. Default direct. */
+  via?: Via;
 }
 
 export interface FetchResult {
@@ -147,10 +187,28 @@ function sniffMetaCharset(bytes: Uint8Array): string | null {
   return m ? m[1].toLowerCase() : null;
 }
 
+// Windows-1252 is decoded here rather than by TextDecoder: some Node releases
+// (23.6 among them) decode it as Latin-1, which turns the euro sign and curly
+// quotes into control characters. The web treats the Latin-1 labels as
+// Windows-1252 too.
+const WINDOWS_1252_LABELS = /^(windows-1252|cp1252|x-cp1252|iso-8859-1|iso8859-1|iso_8859-1|latin1|l1|ascii|us-ascii)$/i;
+const C1 = "\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178";
+function decodeWindows1252(bytes: Uint8Array): string {
+  const parts: string[] = [];
+  for (let at = 0; at < bytes.length; at += 8192) {
+    const chunk = bytes.subarray(at, at + 8192);
+    let part = String.fromCharCode(...chunk);
+    if (chunk.some((b) => b >= 0x80 && b <= 0x9f)) part = part.replace(/[\u0080-\u009f]/g, (c) => C1[c.charCodeAt(0) - 0x80]);
+    parts.push(part);
+  }
+  return parts.join("");
+}
+
 export function decodeBody(bytes: Uint8Array, contentType: string): { text: string; charset: string } {
   let charset = charsetFrom(contentType) ?? sniffMetaCharset(bytes) ?? "utf-8";
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) charset = "utf-8";
   try {
+    if (WINDOWS_1252_LABELS.test(charset)) return { text: decodeWindows1252(bytes), charset };
     return { text: new TextDecoder(charset).decode(bytes), charset };
   } catch {
     return { text: new TextDecoder("utf-8").decode(bytes), charset: "utf-8" };
@@ -198,7 +256,7 @@ export async function fetchUrl(input: string, opts: FetchOptions = {}): Promise<
     await checkTarget(url);
     let res: Response;
     try {
-      const d = proxyDispatcher();
+      const d = proxyDispatcher(opts.via);
       const doFetch = (d ? (u: URL, i: object) => undiciFetch(u, { ...i, dispatcher: d }) : fetch) as (u: URL, i: RequestInit) => Promise<Response>;
       res = await doFetch(url, {
         method: opts.method ?? "GET",
@@ -222,7 +280,7 @@ export async function fetchUrl(input: string, opts: FetchOptions = {}): Promise<
         hop--;
         continue;
       }
-      throw new FetchError(`fetch failed for ${url}: ${err.message}`, "NETWORK");
+      throw new FetchError(`fetch failed for ${url}: ${err.message}${failureDetail(err)}`, "NETWORK");
     }
     const location = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && location) {

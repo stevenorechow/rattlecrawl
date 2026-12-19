@@ -1,0 +1,445 @@
+{
+ "_about": "12 fresh-set URLs from a Mac on 2026-12-19, in two configurations. macOS 27.0 (Apple silicon), Node 23.6.0, Playwright Chromium 153, home internet connection. Extractor engine: typescript (the committed Rattle binary is x86-64 Linux and cannot run here). Scored with fresh/checks3.json; Firecrawl's scores are the committed ones (scores-2026-12-19.json). No page text is stored here.",
+ "totals": {
+  "no_proxy_headless_only": "10/12 (one attempt)",
+  "direct_first_full_browser_then_proxy": {
+   "first_attempt": "11/12",
+   "after_retry": "11/12",
+   "must": "63/69",
+   "must_on_fetched": "63/63",
+   "noise_on_fetched": 10
+  },
+  "firecrawl": {
+   "fetched": "12/12",
+   "must": "65/69",
+   "must_on_same_11": "59/63",
+   "noise_on_same_11": 11
+  },
+  "earlier_runs": {
+   "no_proxy_cloud_sandbox": "10/12",
+   "proxy_always_same_mac": "9/12"
+  }
+ },
+ "proxy_traffic_fallback_runs": {
+  "plain_fetch_bytes_through_proxy": {
+   "read": 18977,
+   "written": 4578
+  },
+  "note": "Exact for requests Node made itself. Pages rendered through the proxy (only those whose direct tries were blocked) are not counted."
+ },
+ "no_proxy_headless_only": {
+  "shop1": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.adafruit.com/product/4062",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 20300,
+   "ms": 1083
+  },
+  "shop2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://nostarch.com/rust-programming-language-3e",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 4292,
+   "ms": 902
+  },
+  "shop3": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://fellowproducts.com/products/stagg-ekg-electric-pour-over-kettle",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 14262,
+   "ms": 1389
+  },
+  "news1": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.theguardian.com/us-news/2026/dec/18/us-senate-farm-bill",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 5141,
+   "ms": 844
+  },
+  "news2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.bbc.com/news/articles/cqj9mmre7v1mo",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7794,
+   "ms": 875
+  },
+  "docs1": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.djangoproject.com/en/5.2/topics/http/sessions/",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 33610,
+   "ms": 750
+  },
+  "docs2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.postgresql.org/docs/current/tutorial-window.html",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 10579,
+   "ms": 1004
+  },
+  "blog": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.joelonsoftware.com/2000/08/09/the-joel-test-12-steps-to-better-code/",
+   "engine": "typescript",
+   "rendered": false,
+   "appended": [
+    "title"
+   ],
+   "chars": 21680,
+   "ms": 835
+  },
+  "recipe": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.kingarthurbaking.com/recipes/classic-sandwich-bread-recipe",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7612,
+   "ms": 897
+  },
+  "forum": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "finalUrl": "https://forums.raspberrypi.com/viewtopic.php?t=372596",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "cloudflare",
+    "reason": "Cloudflare challenge page"
+   },
+   "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+   "chars": 284,
+   "ms": 19166,
+   "cause": "Cloudflare challenge: headless browser, full browser and proxy all refused"
+  },
+  "gov": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.gov.uk/national-minimum-wage-rates",
+   "engine": "typescript",
+   "rendered": false,
+   "chars": 7615,
+   "ms": 258
+  },
+  "ref": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "finalUrl": "https://www.britannica.com/biography/Marie-Curie",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "cloudflare",
+    "reason": "Cloudflare challenge page"
+   },
+   "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+   "chars": 272,
+   "ms": 17724,
+   "cause": "Cloudflare challenge, not passed by the headless browser"
+  }
+ },
+ "direct_first_full_browser_then_proxy": {
+  "shop1": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.adafruit.com/product/4062",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "appended": [
+    "product"
+   ],
+   "chars": 20300,
+   "ms": 1138,
+   "firecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Adafruit Feather nRF52 Pro with myNewt Bootloader"
+    ]
+   },
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Adafruit Feather nRF52 Pro with myNewt Bootloader"
+    ]
+   }
+  },
+  "shop2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://nostarch.com/rust-programming-language-3e",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 4292,
+   "ms": 888,
+   "firecrawl": {
+    "must": "5/6",
+    "noise": [
+     "JOIN OUR MAILING LIST"
+    ]
+   },
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "JOIN OUR MAILING LIST"
+    ]
+   }
+  },
+  "shop3": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://fellowproducts.com/products/stagg-ekg-electric-pour-over-kettle",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "appended": [
+    "product"
+   ],
+   "chars": 14262,
+   "ms": 1320,
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "news1": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.theguardian.com/us-news/2026/dec/18/us-senate-farm-bill",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 5141,
+   "ms": 793,
+   "firecrawl": {
+    "must": "5/6",
+    "noise": [
+     "Will Russia attack Europe? Spy agencies on what could happen next"
+    ]
+   },
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Sign up to Breaking News US"
+    ]
+   }
+  },
+  "news2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.bbc.com/news/articles/cqj9mmre7v1mo",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 7794,
+   "ms": 800,
+   "firecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Get our flagship newsletter with all the headlines you need to start the day."
+    ]
+   },
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "Get our flagship newsletter with all the headlines you need to start the day."
+    ]
+   }
+  },
+  "docs1": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.djangoproject.com/en/5.2/topics/http/sessions/",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 33610,
+   "ms": 773,
+   "firecrawl": {
+    "must": "5/5",
+    "noise": []
+   },
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": []
+   }
+  },
+  "docs2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.postgresql.org/docs/current/tutorial-window.html",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 10579,
+   "ms": 2333,
+   "firecrawl": {
+    "must": "5/5",
+    "noise": [
+     "PostgreSQL 19 Released!",
+     "Unsupported versions:",
+     "to report a documentation issue."
+    ]
+   },
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": [
+     "PostgreSQL 19 Released!",
+     "Unsupported versions:",
+     "to report a documentation issue."
+    ]
+   }
+  },
+  "blog": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.joelonsoftware.com/2000/08/09/the-joel-test-12-steps-to-better-code/",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "appended": [
+    "title"
+   ],
+   "chars": 21680,
+   "ms": 782,
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "recipe": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.kingarthurbaking.com/recipes/classic-sandwich-bread-recipe",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 7612,
+   "ms": 820,
+   "firecrawl": {
+    "must": "4/6",
+    "noise": [
+     "For more recipes like this subscribe to our newsletter",
+     "Soft Oatmeal Porridge Bread"
+    ]
+   },
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": [
+     "For more recipes like this subscribe to our newsletter"
+    ]
+   }
+  },
+  "forum": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "finalUrl": "https://forums.raspberrypi.com/viewtopic.php?t=372596",
+   "engine": "typescript",
+   "rendered": true,
+   "blocked": {
+    "vendor": "cloudflare",
+    "reason": "Cloudflare challenge page"
+   },
+   "route": "proxy",
+   "warnings": "the direct request met a bot check (Cloudflare challenge page); asked again through the proxy; the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+   "chars": 284,
+   "ms": 100151,
+   "cause": "Cloudflare challenge: headless browser, full browser and proxy all refused",
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "finalUrl": "https://forums.raspberrypi.com/viewtopic.php?t=372596",
+    "engine": "typescript",
+    "rendered": true,
+    "blocked": {
+     "vendor": "cloudflare",
+     "reason": "Cloudflare challenge page"
+    },
+    "route": "proxy",
+    "warnings": "the direct request met a bot check (Cloudflare challenge page); asked again through the proxy; the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+    "chars": 284,
+    "ms": 71394
+   },
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "gov": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.gov.uk/national-minimum-wage-rates",
+   "engine": "typescript",
+   "rendered": false,
+   "route": "direct",
+   "chars": 7615,
+   "ms": 390,
+   "firecrawl": {
+    "must": "6/6",
+    "noise": []
+   },
+   "rattlecrawl": {
+    "must": "6/6",
+    "noise": []
+   }
+  },
+  "ref": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.britannica.com/biography/Marie-Curie",
+   "engine": "typescript",
+   "rendered": true,
+   "unblockedBy": "full-browser",
+   "route": "direct",
+   "chars": 29610,
+   "ms": 30516,
+   "firecrawl": {
+    "must": "5/5",
+    "noise": [
+     "Explore Britannica Premium!",
+     "The trusted destination for professionals, college students, and lifelong learners."
+    ]
+   },
+   "rattlecrawl": {
+    "must": "5/5",
+    "noise": [
+     "Explore Britannica Premium!",
+     "The trusted destination for professionals, college students, and lifelong learners."
+    ]
+   }
+  }
+ }
+}
