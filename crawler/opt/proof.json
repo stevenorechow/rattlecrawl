@@ -1,7 +1,7 @@
 {
   "binary_sha256": "0e9f8f5dec20d74af0dd6dd3c9ab0196af005e36ad191bec61873376ff2fc945",
-  "verified_at": "2026-12-19T13:04:44Z",
-  "build": "cd extract && bazel build //cli:rattlecrawl_extract (o3; the binary is the verdict step's output). Log: extract/proof.log",
+  "verified_at": "2026-12-19T13:21:33Z",
+  "build": "cd extract && bazel clean && bazel build //cli:rattlecrawl_extract (65 actions, 12 minutes on 4 cores; the binary is the verdict step's output). Log: extract/proof.log",
   "compiler": {
     "sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
     "note": "rattle/build/rattle, the final compiler from ./bootstrap.sh (stages 4 and 5 equal). The rattle executable is trusted, not verified."
@@ -16,7 +16,7 @@
   "proved": [
     "No undefined behaviour on any input: no out-of-bounds access, use after free or other memory-safety violation (whole-program verdict).",
     "Character-reference decoding is total: the #[total] functions in extract/markdown/src/entities.rt (bytes_equal, entity, push_code_point, decode_entity, push_decoded, is_alnum) never panic, overflow or index out of bounds, and always return, on any arguments. They have no requires.",
-    "Rattle's logic and the standard library crates it uses (core, os, heap, alloc, std) were proved in the same build; no precomputed proof results were taken."
+    "Rattle's logic and the standard library crates it uses (core, os, heap, alloc, std) were proved in the same build, which started from bazel clean with no disk or remote cache; no precomputed proof results were taken."
   ],
   "not_proved": [
     "That the output is correct Markdown. A differential test checks that instead: byte-identical to the TypeScript extractor on 4,056 distinct inputs (10 real pages and 18 hostile cases in both modes, and 4,000 random documents of 20-420 fragments each).",
