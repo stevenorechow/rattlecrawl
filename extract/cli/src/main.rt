@@ -1,0 +1,57 @@
+// Copyright 2026 rattlecrawl contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! `rattlecrawl-extract BASE [all]`: reads HTML on standard input and writes Markdown on standard output. BASE is
+//! the page's URL, against which links resolve. With `all`, nothing is left out as boilerplate.
+
+#![dialect(Rust)]
+
+use std::env;
+use std::io;
+
+const INPUT: u32 = 0;
+const OUTPUT: u32 = 1;
+
+/// Reads standard input to its end. Returns None on an error.
+fn read_input() -> Option<Vec<u8>> {
+    let mut input = Vec::new();
+    let mut buffer = [0u8; 65536];
+    loop {
+        match io::read(INPUT, &mut buffer) {
+            Ok(0) => return Some(input),
+            Ok(count) => input.extend_from_slice(buffer.split_at(count).0),
+            Err(_) => return None,
+        }
+    }
+}
+
+/// Writes all of `bytes` to standard output. Returns whether it could.
+fn write_output(text: &[u8]) -> bool {
+    let mut bytes = text;
+    while bytes.len() > 0 {
+        match io::write(OUTPUT, bytes) {
+            Ok(written) => bytes = bytes.split_at(written).1,
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+fn main() -> u8 {
+    let mut arguments = env::args();
+    let _path = arguments.next_bytes();
+    let base: Vec<u8> = match arguments.next_bytes() {
+        Some(bytes) => bytes.to_vec(),
+        None => Vec::new(),
+    };
+    let main_only = match arguments.next_bytes() {
+        Some(mode) => mode != b"all",
+        None => true,
+    };
+    let input = match read_input() {
+        Some(input) => input,
+        None => return 2,
+    };
+    let markdown = markdown::html_to_markdown(&input, &base, main_only);
+    if write_output(&markdown) { 0 } else { 3 }
+}

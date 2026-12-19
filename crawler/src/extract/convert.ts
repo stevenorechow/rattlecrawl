@@ -75,6 +75,7 @@ const F_ORDERED = 8192; // An ordered list.
 const F_BOLD = 16384; // The marker was "**".
 const F_ITALIC = 32768; // The marker was "*".
 const F_COUNTED = 65536; // The element counts in boldOpen, italicOpen or codeOpen.
+const F_INNER_PRE = 262144; // A pre block inside another, which writes no fence.
 const F_SOFT = 131072; // The element is skipped only for its class or id, so a root inside it cancels the skip.
 
 class Frame {
@@ -1077,8 +1078,7 @@ function openFrame(s: State, frame: Frame, tag: number): void {
   if (inPre) {
     if (tag === T_PRE) {
       s.preDepth++;
-      frame.flags |= F_PRE;
-      frame.mark = -1;
+      frame.flags |= F_PRE | F_INNER_PRE;
     }
     return;
   }
@@ -1259,7 +1259,7 @@ function closeEffects(s: State, frame: Frame): void {
     return;
   }
   if ((f & F_PRE) !== 0) {
-    if (s.preDepth > 1 || frame.mark === -1) {
+    if ((f & F_INNER_PRE) !== 0) {
       s.preDepth--;
       return;
     }

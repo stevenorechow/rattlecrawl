@@ -1,0 +1,9 @@
+"""rattlecrawl's extractor: HTML to Markdown, in Rattle."""
+
+module(name = "rattlecrawl_extract")
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "../rattle",
+)
