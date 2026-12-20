@@ -142,7 +142,7 @@ Both are general mechanisms, but they were chosen after seeing these pages fail,
 - **The image needed a fix first.** Started through `xvfb-run`, the server never came up: as a container's first process `xvfb-run` starts the display and then waits for ever. The image now starts Xvfb itself (`crawler/scripts/docker-start.sh`). Found by running it, which is why the earlier "untested" mattered.
 - **In the container** LEGO, AP News and Britannica were unblocked by the full browser, as on the Mac, and the same five pages failed.
 - **Memory:** the container used about 520 to 780 MB while and after running 10 pages at a time.
-- **Limits of this test:** the container ran in a VM on the same Mac, so it had the same home address. It shows the Linux and Xvfb path works. It does not show what a data-centre address gets; there the proxy-after-block step is expected to matter (YouTube, in the cloud baseline), and that combination is tested only as described above.
+- **Limits of this test:** the container ran in a VM on the same Mac, so it had the same home address. It shows the Linux and Xvfb path works. It does not show what a data-centre address gets; there the proxy-after-block step is expected to matter (YouTube, in the cloud baseline), and that combination is tested only as described above. (A data-centre address with the full-browser retry and no proxy was measured on 2026-12-20: 19 of 28. See "From a data-centre address, full-browser retry on".)
 - **Engine:** TypeScript again. The proved binary is x86-64 and this VM is arm64.
 
 Results: `crawler/bench/sbs/live/results-2026-12-19-docker-linux.json` and `crawler/bench/sbs/fresh/live-2026-12-19-docker-linux.json`.
@@ -166,6 +166,47 @@ Results: `crawler/bench/sbs/live/results-2026-12-19-docker-linux.json` and `craw
 - **No comparison:** Firecrawl and Webclaw were not run on this set. It measures the retry, not the ranking.
 
 Results: `crawler/bench/sbs/live/results-2026-12-19-mac-fallback.json`, `crawler/bench/sbs/fresh/live-2026-12-19-mac-fallback.json` and `crawler/bench/sbs/botcheck/results-2026-12-19.json`.
+
+### From a data-centre address, full-browser retry on
+
+Run on 2026-12-20, to answer the question left open above: does 23 of 28 hold on a server? **It does not. 19 of 28, the same as the first cloud baseline, and the full-browser retry gained no page.**
+
+- **The machine:** a cloud sandbox, Linux x86-64, with its network allowlist off. Requests leave through the sandbox's HTTPS proxy from a Google Cloud address (AS396982). Xvfb (1366x1024x24) was started directly and `DISPLAY` set, so the full-browser retry was on. Playwright 1.63.0 with its Chromium (revision 1243).
+- **No proxy was used:** `RATTLECRAWL_PROXY` was unset in every command. Default settings otherwise, 30 s timeout, 10 pages at a time.
+- **Engine: the proved Rattle binary** (`opt/rattlecrawl_extract`, 0003b800; `rattlecrawl engine` reports `rattle` and its self-test agrees). Every extracted page reports `engine: rattle`.
+- **No stealth,** as before.
+
+| Set | First attempt | After one retry of each failure | Control: full browser off (`RATTLECRAWL_FULL_BROWSER=0`) | Home connection, defaults | Firecrawl | Webclaw |
+|---|---|---|---|---|---|---|
+| 28 pages | 19 | 19 | 19 | 23 | 26 | 22 |
+| 12 fresh hosts | 10 | 10 | not run | 11 | 12 | not run |
+
+- **The full-browser retry ran and changed nothing here.** The control fetched the same 19 pages. No result carries `unblockedBy: full-browser`, and none carries a warning that the step failed or was skipped. From the home connection the same step passed Cloudflare's check on LEGO, AP News and Britannica; from this address all three stayed blocked.
+- **Checked one page at a time, outside the benchmark:** LEGO, AP News and Britannica were each loaded alone in the full browser with 20 s to settle. Each stayed on Cloudflare's "Just a moment..." page. The challenge script loaded from `challenges.cloudflare.com` (HTTP 200) and the challenge's own request was then answered 401. So the challenge ran and was refused; the sandbox did not block it, and running 10 pages at once was not the cause.
+- **Fresh hosts:** 58 of 58 facts on the 10 pages fetched, with 8 boilerplate strings; 58 of 69 over all 12 (Firecrawl 65).
+
+**The 9 failures of 28, the same on the first attempt, the retry and the control:**
+
+| Page | Cause |
+|---|---|
+| LEGO, AP News | Cloudflare challenge, not passed in the headless or the full browser. Passed in the full browser from a home connection, so this is the address. |
+| G2, Etsy | DataDome captcha, as everywhere. |
+| YouTube | HTTP 429, Google's "unusual traffic" page, in both browsers. Fetched from a home connection, so this is the address. |
+| Best Buy (2 pages) | No answer to a plain request (`curl` to `robots.txt` included). The browser's request timed out in the benchmark and ended in `net::ERR_HTTP2_PROTOCOL_ERROR` when loaded alone. As from the home connection. |
+| Allrecipes | HTTP 402. The publisher refuses automated access; respected. |
+| GitHub | HTTP 403 from the sandbox's own GitHub gate: the body is the sandbox's message about repository access, and GitHub never saw the request. **This result says nothing about rattlecrawl.** It stays in the count; without that gate the best case is 20 of 28. |
+
+On the fresh hosts, Britannica and the Raspberry Pi forum served Cloudflare challenges that neither browser passed.
+
+**Limits of this test:**
+
+- **One address, one provider, one day.** Other data-centre ranges may be treated differently.
+- **The browser's traffic went through the sandbox's forward proxy.** For lego.com and challenges.cloudflare.com the certificate seen was the site's public one, so TLS was not intercepted for those hosts. During the challenge the page asked for one other name, `brunhild.challenges.cloudflare.com`, which does not resolve in DNS; here that ended as a failed proxy tunnel (HTTP 502) instead of a DNS error. Whether Cloudflare's check reads anything from that difference is not known. It cannot be ruled out as a contributor to the three Cloudflare results.
+- **The proxy-after-block step was not tested here.** That is the step expected to matter at a data-centre address, and the proxy was unset for this run by design.
+
+**What this means:** the gain from 19 to 23 was measured on a home connection and does not carry to this data-centre address. The full-browser retry passes Cloudflare's check only where the address is already acceptable. On a server with no proxy, rattlecrawl is where the first baseline put it: 19 of 28, behind Webclaw (22) and Firecrawl (26).
+
+Results: `crawler/bench/sbs/live/results-2026-12-20-datacentre.json` and `crawler/bench/sbs/fresh/live-2026-12-20-datacentre.json`.
 
 ## Extraction results
 

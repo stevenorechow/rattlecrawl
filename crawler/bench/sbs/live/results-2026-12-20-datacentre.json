@@ -1,0 +1,513 @@
+{
+ "_about": "Run on 2026-12-20 from a cloud sandbox (Linux x86-64, the 'rattlecrawl-cloud' environment with unrestricted network access; egress through the sandbox's HTTPS proxy from a Google Cloud address, AS396982). No proxy of rattlecrawl's own: RATTLECRAWL_PROXY and RATTLECRAWL_PROXY_MODE unset. Full-browser retry on (DISPLAY=:99, Xvfb 1366x1024x24 started directly), 30 s timeout, 10 pages at a time. Engine: rattle (the proved binary opt/rattlecrawl_extract, sha256 0003b800..., self-test agrees). Playwright 1.63.0, Chromium revision 1243. Each failed URL was retried once from a failed-only URL file ('retry'). No page text is stored here. 'fullBrowserOff' is the control: the same 28 pages once with RATTLECRAWL_FULL_BROWSER=0.",
+ "totals": {
+  "datacentre_first_attempt": "19/28",
+  "datacentre_after_one_retry": "19/28",
+  "datacentre_full_browser_off_control": "19/28",
+  "pages_unblocked_by_full_browser": 0,
+  "best_case_without_sandbox_github_gate": "20/28",
+  "comparison": {
+   "cloud_baseline_headless_only": "19/28",
+   "home_connection_defaults": "23/28",
+   "firecrawl": "26/28",
+   "webclaw": "22/28"
+  }
+ },
+ "pages": {
+  "dev/arxiv": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://arxiv.org/abs/1706.03762",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 7417,
+   "ms": 550,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 620
+   }
+  },
+  "dev/github": {
+   "ok": false,
+   "status": 403,
+   "error": "HTTP 403",
+   "finalUrl": "https://github.com/microsoft/playwright",
+   "engine": "none",
+   "rendered": false,
+   "chars": 749,
+   "ms": 671,
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "HTTP 403",
+    "ms": 696
+   },
+   "cause": "HTTP 403 from this sandbox's own GitHub gate (the body is the sandbox's repository-access message); GitHub never saw the request. Says nothing about rattlecrawl; kept in the count.",
+   "fullBrowserOff": {
+    "ok": false,
+    "status": 403,
+    "error": "HTTP 403",
+    "ms": 632
+   }
+  },
+  "dev/pydocs": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.python.org/3/tutorial/classes.html",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 38675,
+   "ms": 803,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 989
+   }
+  },
+  "dev/costco": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.costco.com/gaming-laptops.html",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 2019,
+   "ms": 818,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 1000
+   }
+  },
+  "dev/hn": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://news.ycombinator.com/",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 12726,
+   "ms": 918,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 959
+   }
+  },
+  "dev/pg": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.paulgraham.com/greatwork.html",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 67303,
+   "ms": 994,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 979
+   }
+  },
+  "dev/wiki": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://en.wikipedia.org/wiki/Web_scraping",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 45513,
+   "ms": 193,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 380
+   }
+  },
+  "dev/react": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://react.dev/learn",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 16646,
+   "ms": 555,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 1151
+   }
+  },
+  "heldout/costcoprod": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.costco.com/p/-/kitchenaid-6-quart-bowl-lift-stand-mixer/4201020030",
+   "engine": "rattle",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 3261,
+   "ms": 163,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 147
+   }
+  },
+  "dev/npr": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://text.npr.org/",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 2368,
+   "ms": 1259,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 1120
+   }
+  },
+  "heldout/blog": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://martinfowler.com/articles/microservices.html",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 50304,
+   "ms": 380,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 625
+   }
+  },
+  "heldout/arxivpdf": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://arxiv.org/pdf/1706.03762",
+   "engine": "none",
+   "rendered": false,
+   "chars": 39791,
+   "ms": 1030,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 1191
+   }
+  },
+  "heldout/mdn": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/flatMap",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 10470,
+   "ms": 526,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 2217
+   }
+  },
+  "heldout/recipe": {
+   "ok": false,
+   "status": 402,
+   "error": "HTTP 402",
+   "finalUrl": "https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 439,
+   "ms": 2184,
+   "retry": {
+    "ok": false,
+    "status": 402,
+    "error": "HTTP 402",
+    "ms": 750
+   },
+   "cause": "HTTP 402: the publisher refuses automated access; respected, not retried.",
+   "fullBrowserOff": {
+    "ok": false,
+    "status": 402,
+    "error": "HTTP 402",
+    "ms": 182
+   }
+  },
+  "heldout/shopify": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.allbirds.com/products/mens-wool-runner-nz-natural-black-blizzard",
+   "engine": "rattle",
+   "rendered": false,
+   "appended": [
+    "product"
+   ],
+   "chars": 11361,
+   "ms": 589,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 632
+   }
+  },
+  "heldout/docsrs": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://docs.rs/anyhow/latest/anyhow/",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 5484,
+   "ms": 4170,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 5693
+   }
+  },
+  "heldout/wikiother": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://en.wikipedia.org/wiki/Marie_Curie",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 160072,
+   "ms": 2211,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 2062
+   }
+  },
+  "dev/reddit": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.reddit.com/r/webscraping/comments/1127eb1/how_to_scrape_all_the_comments_and_replies_to/?solution=df8c607d38753881df8c607d38753881&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c33120290fa31046bd5d313017e8778b7d5c&jsc_orig_r=",
+   "engine": "rattle",
+   "rendered": true,
+   "chars": 5672,
+   "ms": 11128,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 11111
+   }
+  },
+  "heldout/recipe2": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://www.bbcgoodfood.com/recipes/brilliant-banana-loaf",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 5627,
+   "ms": 1493,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 513
+   }
+  },
+  "dev/stripe": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://stripe.com/",
+   "engine": "rattle",
+   "rendered": false,
+   "chars": 16916,
+   "ms": 14005,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "ms": 14035
+   }
+  },
+  "heldout/so": {
+   "ok": true,
+   "status": 200,
+   "finalUrl": "https://stackoverflow.com/questions/927358/how-do-i-undo-the-most-recent-local-commits-in-git",
+   "engine": "rattle",
+   "rendered": true,
+   "unblockedBy": "browser",
+   "appended": [
+    "title"
+   ],
+   "chars": 71717,
+   "ms": 18390,
+   "fullBrowserOff": {
+    "ok": true,
+    "status": 200,
+    "unblockedBy": "browser",
+    "ms": 18527
+   }
+  },
+  "dev/youtube": {
+   "ok": false,
+   "status": 429,
+   "error": "blocked: bot check (HTTP 429)",
+   "finalUrl": "https://www.google.com/sorry/index?continue=https://www.youtube.com/watch%3Fv%3DdQw4w9WgXcQ&q=EgSgT2pYGMrQn9kGIjArWsmz80U4jaOJCAm23Rl2X1vzdF51Pj0FdsrZFTmQtITH5SXKgg_JBUVyeZgMgt8yAnJSWgFDYLmh_PTtn_ikJQ",
+   "engine": "rattle",
+   "rendered": true,
+   "blocked": {
+    "vendor": "generic",
+    "reason": "bot check (HTTP 429)"
+   },
+   "warnings": "the site served a bot check instead of the page (bot check (HTTP 429)); rattlecrawl does not solve CAPTCHAs",
+   "chars": 307,
+   "ms": 29717,
+   "retry": {
+    "ok": false,
+    "status": 429,
+    "error": "blocked: bot check (HTTP 429)",
+    "ms": 29749
+   },
+   "cause": "HTTP 429: redirected to Google's 'unusual traffic' page, in the headless and the full browser. Refusal of this data-centre address.",
+   "fullBrowserOff": {
+    "ok": false,
+    "status": 429,
+    "error": "blocked: bot check (HTTP 429)",
+    "ms": 30762
+   }
+  },
+  "dev/bestbuy": {
+   "ok": false,
+   "error": "page.goto: Timeout 14824ms exceeded.",
+   "ms": 33706,
+   "retry": {
+    "ok": false,
+    "error": "page.goto: Timeout 14812ms exceeded.",
+    "ms": 30098
+   },
+   "cause": "No answer to the plain request; the browser request timed out (net::ERR_HTTP2_PROTOCOL_ERROR when loaded alone in the full browser).",
+   "fullBrowserOff": {
+    "ok": false,
+    "error": "page.goto: Timeout 14803ms exceeded.",
+    "ms": 30068
+   }
+  },
+  "heldout/bbprod": {
+   "ok": false,
+   "error": "page.goto: Timeout 14999ms exceeded.",
+   "ms": 32891,
+   "retry": {
+    "ok": false,
+    "error": "page.goto: Timeout 14811ms exceeded.",
+    "ms": 30113
+   },
+   "cause": "No answer to the plain request; the browser request timed out (net::ERR_HTTP2_PROTOCOL_ERROR when loaded alone in the full browser).",
+   "fullBrowserOff": {
+    "ok": false,
+    "error": "page.goto: Timeout 14999ms exceeded.",
+    "ms": 30061
+   }
+  },
+  "dev/lego": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "finalUrl": "https://www.lego.com/en-us/product/rayquaza-72168?age-gate=grown_up",
+   "engine": "rattle",
+   "rendered": true,
+   "blocked": {
+    "vendor": "cloudflare",
+    "reason": "Cloudflare challenge page"
+   },
+   "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+   "chars": 254,
+   "ms": 34427,
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "ms": 30064
+   },
+   "cause": "Cloudflare challenge, not passed in the headless or the full browser. The sandbox proxy carries challenges.cloudflare.com (HTTP 200), so the challenge ran; it was refused.",
+   "fullBrowserOff": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "ms": 26296
+   }
+  },
+  "heldout/news": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: Cloudflare challenge page",
+   "finalUrl": "https://apnews.com/article/ambler-access-road-alaska-trump-inupiaq-576396b002d65700b12a063b10569e90",
+   "engine": "rattle",
+   "rendered": true,
+   "blocked": {
+    "vendor": "cloudflare",
+    "reason": "Cloudflare challenge page"
+   },
+   "warnings": "the site served a bot check instead of the page (Cloudflare challenge page); rattlecrawl does not solve CAPTCHAs",
+   "chars": 248,
+   "ms": 33302,
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "ms": 30023
+   },
+   "cause": "Cloudflare challenge, not passed in the headless or the full browser. The sandbox proxy carries challenges.cloudflare.com (HTTP 200), so the challenge ran; it was refused.",
+   "fullBrowserOff": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: Cloudflare challenge page",
+    "ms": 26360
+   }
+  },
+  "dev/g2": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: DataDome check",
+   "finalUrl": "https://www.g2.com/products/firecrawl/reviews",
+   "engine": "rattle",
+   "rendered": true,
+   "blocked": {
+    "vendor": "datadome",
+    "reason": "DataDome check"
+   },
+   "warnings": "the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+   "chars": 0,
+   "ms": 35059,
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: DataDome check",
+    "ms": 35001
+   },
+   "cause": "DataDome captcha. Rattlecrawl does not solve captchas.",
+   "fullBrowserOff": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: DataDome check",
+    "ms": 25468
+   }
+  },
+  "heldout/etsy": {
+   "ok": false,
+   "status": 403,
+   "error": "blocked: DataDome check",
+   "finalUrl": "https://www.etsy.com/listing/4487922784/handmade-pottery-mug-cermaic-tea-or",
+   "engine": "rattle",
+   "rendered": true,
+   "blocked": {
+    "vendor": "datadome",
+    "reason": "DataDome check"
+   },
+   "warnings": "the site served a bot check instead of the page (DataDome check); rattlecrawl does not solve CAPTCHAs; no text was found on the page after rendering it",
+   "chars": 0,
+   "ms": 35112,
+   "retry": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: DataDome check",
+    "ms": 34354
+   },
+   "cause": "DataDome captcha. Rattlecrawl does not solve captchas.",
+   "fullBrowserOff": {
+    "ok": false,
+    "status": 403,
+    "error": "blocked: DataDome check",
+    "ms": 23172
+   }
+  }
+ }
+}
